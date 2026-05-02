@@ -1,0 +1,117 @@
+{
+  "started_at": "2026-05-02T23:55:28+0900",
+  "endpoints": [
+    {
+      "name": "aqr_insights",
+      "role": "core",
+      "url": "https://www.aqr.com/Insights",
+      "attempt_ts": "2026-05-02T23:55:30+0900",
+      "http_status": 200,
+      "content_type": "text/html; charset=utf-8",
+      "content_length": 64770,
+      "magic": {
+        "first16_hex": "0d0a0d0a3c21646f6374797065206874",
+        "first128_text": "\r\n\r\n<!doctype html>\r\n<html lang=\"en\">\r\n<head>\r\n\r\n\r\n    <title>Research</title>\r\n\r\n    <meta charset=\"utf-8\">\r\n    <meta name=\"vi",
+        "is_pdf": false,
+        "is_json": false,
+        "is_html": true,
+        "is_xml_or_rss": false
+      },
+      "block_class": "",
+      "fallback_used": "",
+      "pass": true,
+      "error": null
+    },
+    {
+      "name": "sec_submissions_aqr",
+      "role": "core",
+      "url": "https://data.sec.gov/submissions/CIK0001167557.json",
+      "attempt_ts": "2026-05-02T23:55:30+0900",
+      "http_status": 200,
+      "content_type": "application/json",
+      "content_length": 19641,
+      "magic": {
+        "first16_hex": "7b2263696b223a223030303131363735",
+        "first128_text": "{\"cik\":\"0001167557\",\"entityType\":\"other\",\"sic\":\"\",\"sicDescription\":\"\",\"ownerOrg\":\"\",\"insiderTransactionForOwnerExists\":1,\"inside",
+        "is_pdf": false,
+        "is_json": true,
+        "is_html": false,
+        "is_xml_or_rss": false
+      },
+      "block_class": "",
+      "fallback_used": "",
+      "pass": true,
+      "error": null
+    },
+    {
+      "name": "ken_french_data_library",
+      "role": "core",
+      "url": "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html",
+      "attempt_ts": "2026-05-02T23:55:30+0900",
+      "http_status": 200,
+      "content_type": "text/html",
+      "content_length": 15229,
+      "magic": {
+        "first16_hex": "3c68746d6c3e0d0a093c686561643e0d",
+        "first128_text": "<html>\r\n\t<head>\r\n\t\t<title>Kenneth R. French - Data Library</title>\r\n\t\t<meta name=\"keywords\" content=\"Fama/French, Benchmark, Fac",
+        "is_pdf": false,
+        "is_json": false,
+        "is_html": true,
+        "is_xml_or_rss": false
+      },
+      "block_class": "",
+      "fallback_used": "",
+      "pass": true,
+      "error": null
+    },
+    {
+      "name": "bridgewater_research",
+      "role": "fallback",
+      "url": "https://www.bridgewater.com/research-and-insights",
+      "attempt_ts": "2026-05-02T23:55:30+0900",
+      "http_status": 200,
+      "content_type": "text/html;charset=UTF-8",
+      "content_length": 39375,
+      "magic": {
+        "first16_hex": "3c21444f43545950452068746d6c3e0a",
+        "first128_text": "<!DOCTYPE html>\n<html class=\"SectionPage\" lang=\"en\" style=\"--sectionPageColor:#80241e;\"\n      >\n\n    <head>\n    <meta charset=\"U",
+        "is_pdf": false,
+        "is_json": false,
+        "is_html": true,
+        "is_xml_or_rss": false
+      },
+      "block_class": "",
+      "fallback_used": "",
+      "pass": true,
+      "error": null
+    },
+    {
+      "name": "two_sigma_insights",
+      "role": "fallback",
+      "url": "https://www.twosigma.com/insights/",
+      "attempt_ts": "2026-05-02T23:55:32+0900",
+      "http_status": 200,
+      "content_type": "text/html; charset=UTF-8",
+      "content_length": 193435,
+      "magic": {
+        "first16_hex": "3c21444f43545950452068746d6c3e0a",
+        "first128_text": "<!DOCTYPE html>\n<html class=\"no-js no-svg\" lang=\"en-US\">\n<head>\n\t\t\t\t<meta charset=\"UTF-8\" />\n\t<meta http-equiv=\"X-UA-Compatible\"",
+        "is_pdf": false,
+        "is_json": false,
+        "is_html": true,
+        "is_xml_or_rss": false
+      },
+      "block_class": "",
+      "fallback_used": "curl_cffi",
+      "pass": true,
+      "error": null
+    }
+  ],
+  "core_pass_count": 3,
+  "core_total": 3,
+  "fallback_pass_count": 2,
+  "fallback_total": 2,
+  "abandoned_block_classes": [],
+  "verdict": "PASS",
+  "finished_at": "2026-05-02T23:55:32+0900"
+}

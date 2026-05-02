@@ -1,0 +1,148 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "_note": "Project X1 (Factor Crowding LLM). 4-cycle brainstorm 결과 direct-signal-only rank #1. discovery-form (Gate G ✓). Gate F LIFTED (2026-04-28) — daemon-free 권장 단 13F SEC EDGAR submissions API 직접 httpx OK (M1 pattern). AQR/Bridgewater/Two Sigma paper+letter (PDF + HTML) + 13F SEC EDGAR + yfinance + Ken French + OpenRouter. portfolio-coordination/mailbox cross-repo write 허용. overnight skill 적용.",
+  "_note_gate_f_lifted": "2026-04-28 user decision: Gate F lifted. Direct httpx to data.sec.gov submissions API allowed (User-Agent + email contact mandatory, token-bucket 10 req/sec). MCP-style SEC daemon (mcp__sec_*, mcp__edgar_*) and shared_utils.sec_client cache-or-queue daemon still avoided. M1 pattern reuse (usaspending_contract_llm/.claude/settings.json).",
+  "permissions": {
+    "allow": [
+      "Read",
+      "Glob",
+      "Grep",
+      "Bash",
+      "Edit(./**)",
+      "Write(./**)",
+      "WebSearch",
+      "WebFetch",
+
+      "Bash(mkdir -p ./:*)",
+      "Bash(mkdir ./:*)",
+      "Bash(touch ./:*)",
+      "Bash(cp:./**)",
+      "Bash(mv:./**)",
+
+      "Bash(ls:*)",
+      "Bash(cat:*)",
+      "Bash(head:*)",
+      "Bash(tail:*)",
+      "Bash(wc:*)",
+      "Bash(echo:*)",
+      "Bash(grep:*)",
+      "Bash(find:*)",
+
+      "Bash(uv:*)",
+      "Bash(python:*)",
+      "Bash(pip:*)",
+      "Bash(pytest:*)",
+      "Bash(ruff:*)",
+
+      "Bash(git init:*)",
+      "Bash(git add:*)",
+      "Bash(git status:*)",
+      "Bash(git log:*)",
+      "Bash(git diff:*)",
+      "Bash(git commit:*)",
+      "Bash(git branch:*)",
+      "Bash(git checkout:*)",
+
+      "Edit(D:/vscode/portfolio-coordination/mailbox/**)",
+      "Write(D:/vscode/portfolio-coordination/mailbox/**)",
+      "Edit(D:/vscode/portfolio-coordination/checkpoints/**)",
+      "Write(D:/vscode/portfolio-coordination/checkpoints/**)",
+
+      "Task",
+      "TodoWrite"
+    ],
+    "deny": [
+      "Bash(rm:*)",
+      "Bash(rmdir:*)",
+      "Bash(del:*)",
+      "Bash(unlink:*)",
+      "Bash(shred:*)",
+      "Bash(dd:*)",
+      "Bash(mkfs:*)",
+
+      "Bash(git clean:*)",
+      "Bash(git reset --hard:*)",
+      "Bash(git push --force:*)",
+      "Bash(git push -f:*)",
+      "Bash(git branch -D:*)",
+
+      "mcp__sec_*",
+      "mcp__edgar_*",
+
+      "Edit(D:/vscode/portfolio-coordination/scripts/**)",
+      "Write(D:/vscode/portfolio-coordination/scripts/**)",
+      "Edit(D:/vscode/portfolio-coordination/shared-utils/**)",
+      "Write(D:/vscode/portfolio-coordination/shared-utils/**)",
+      "Edit(D:/vscode/portfolio-coordination/sec-data/**)",
+      "Write(D:/vscode/portfolio-coordination/sec-data/**)",
+      "Edit(D:/vscode/portfolio-coordination/CLAUDE.md)",
+      "Write(D:/vscode/portfolio-coordination/CLAUDE.md)",
+      "Edit(D:/vscode/portfolio-coordination/README.md)",
+      "Write(D:/vscode/portfolio-coordination/README.md)",
+      "Edit(D:/vscode/portfolio-coordination/.claude/**)",
+      "Write(D:/vscode/portfolio-coordination/.claude/**)",
+      "Edit(D:/vscode/portfolio-coordination/openrouter-config.yaml)",
+      "Write(D:/vscode/portfolio-coordination/openrouter-config.yaml)",
+      "Edit(D:/vscode/portfolio-coordination/pyproject.toml)",
+      "Write(D:/vscode/portfolio-coordination/pyproject.toml)",
+      "Edit(D:/vscode/portfolio-coordination/mailbox/_meta/**)",
+      "Write(D:/vscode/portfolio-coordination/mailbox/_meta/**)",
+      "Edit(D:/vscode/portfolio-coordination/mailbox/SCHEMA.md)",
+      "Write(D:/vscode/portfolio-coordination/mailbox/SCHEMA.md)",
+
+      "Edit(D:/vscode/sec-comment-letter-alpha/**)",
+      "Write(D:/vscode/sec-comment-letter-alpha/**)",
+      "Edit(D:/vscode/cam-drift-llm/**)",
+      "Write(D:/vscode/cam-drift-llm/**)",
+      "Edit(D:/vscode/eight_k_non_reliance_llm/**)",
+      "Write(D:/vscode/eight_k_non_reliance_llm/**)",
+      "Edit(D:/vscode/disclosure_decay_meta_tool/**)",
+      "Write(D:/vscode/disclosure_decay_meta_tool/**)",
+      "Edit(D:/vscode/fda_adcomm_briefing_llm/**)",
+      "Write(D:/vscode/fda_adcomm_briefing_llm/**)",
+      "Edit(D:/vscode/uspto_office_action_llm/**)",
+      "Write(D:/vscode/uspto_office_action_llm/**)",
+      "Edit(D:/vscode/usaspending_contract_llm/**)",
+      "Write(D:/vscode/usaspending_contract_llm/**)",
+      "Edit(D:/vscode/clinicaltrials_amendment_llm/**)",
+      "Write(D:/vscode/clinicaltrials_amendment_llm/**)",
+      "Edit(D:/vscode/occ_oi_news_llm/**)",
+      "Write(D:/vscode/occ_oi_news_llm/**)",
+      "Edit(D:/vscode/climate_transition_llm/**)",
+      "Write(D:/vscode/climate_transition_llm/**)",
+      "Edit(D:/vscode/factor-zoo-decay-audit/**)",
+      "Write(D:/vscode/factor-zoo-decay-audit/**)",
+      "Edit(D:/vscode/activist-intent-llm/**)",
+      "Write(D:/vscode/activist-intent-llm/**)",
+      "Edit(D:/vscode/sin-controversy-pilot/**)",
+      "Write(D:/vscode/sin-controversy-pilot/**)",
+
+      "Edit(./.env)",
+      "Write(./.env)"
+    ]
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash D:/vscode/portfolio-coordination/scripts/check-telegram.sh factor_crowding_llm"
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash D:/vscode/portfolio-coordination/scripts/check-telegram-incremental.sh factor_crowding_llm"
+          }
+        ]
+      }
+    ]
+  }
+}

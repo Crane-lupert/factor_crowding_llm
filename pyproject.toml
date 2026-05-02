@@ -1,0 +1,45 @@
+[project]
+name = "factor-crowding-llm"
+version = "0.1.0"
+description = "Project X1 — Crowded Factor Detection + Capacity-Aware Anti-Crowding Alpha. AQR/Bridgewater/Two Sigma/Citadel paper+letter LLM extraction + 13F consensus matrix → cross-section anti-crowded long-short. Asness-Frazzini-Pedersen (2013) factor-timing financial extension."
+requires-python = ">=3.11"
+license = { text = "MIT" }
+dependencies = [
+    "polars>=1.0",
+    "pandas>=2.0",
+    "numpy>=1.24",
+    "scipy>=1.11",
+    "statsmodels>=0.14",
+    "httpx>=0.27",
+    "pyarrow>=15",
+    "tenacity>=8",
+    "tqdm>=4.65",
+    "matplotlib>=3.7",
+    "pyyaml>=6",
+    "filelock>=3.13",
+    "python-dotenv>=1.0",
+    "yfinance>=0.2.40",
+    "beautifulsoup4>=4.12",
+    "lxml>=5.0",
+    "pdfplumber>=0.11",
+    "pypdf>=4.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "pytest-cov", "ruff", "mypy"]
+dashboard = ["streamlit>=1.30", "plotly>=5"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/factor_crowding_llm"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
