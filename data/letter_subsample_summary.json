@@ -1,5 +1,5 @@
 {
-  "started_at": "2026-05-03T04:53:43+0900",
+  "started_at": "2026-05-03T07:23:11+0900",
   "n_seeds": 20,
   "pass_count": 20,
   "yield_pct": 100.0,
@@ -7,8 +7,9 @@
     "curl_cffi": 20
   },
   "by_fund_seed_count": {
-    "aqr": 12,
-    "bridgewater": 8
+    "aqr": 8,
+    "bridgewater": 6,
+    "two_sigma": 6
   },
   "discovery": [
     {
@@ -33,7 +34,7 @@
         "https://www.aqr.com/Insights/Research/Tax-Aware-Investing/Food-for-Thought-Tracking-Error",
         "https://www.aqr.com/Insights/Research/White-Papers/Bond-Market-Focus-Yield-Curves-and-Mean-Reverting-Rate-Expectations"
       ],
-      "fetched_at": "2026-05-03T04:53:34+0900"
+      "fetched_at": "2026-05-03T07:23:08+0900"
     },
     {
       "fund": "bridgewater",
@@ -72,15 +73,46 @@
         "https://www.bridgewater.com/research-and-insights/world-bank-president-ajay-banga-speaks-with-ceo-nir-bar-dea-on-the-future-of-development-in-africa",
         "https://www.bridgewater.com/research-and-insights/changing-sub-saharan-africas-growth-trajectory"
       ],
-      "fetched_at": "2026-05-03T04:53:34+0900"
+      "fetched_at": "2026-05-03T07:23:09+0900"
     },
     {
       "fund": "two_sigma",
       "base_url": "https://www.twosigma.com/insights/",
       "status": 200,
-      "n_urls": 0,
-      "urls": [],
-      "fetched_at": "2026-05-03T04:53:35+0900"
+      "n_urls": 30,
+      "urls": [
+        "https://www.twosigma.com/articles/if-walls-could-talk/",
+        "https://www.twosigma.com/articles/two-sigmas-commitment-to-nyc-first-robotics/",
+        "https://www.twosigma.com/articles/how-new-seekers-summit-kick-started-one-quantitative-researchers-career-at-two-sigma/",
+        "https://www.twosigma.com/articles/over-coffee-with-foundational-data-manager-candi-coe-phd/",
+        "https://www.twosigma.com/articles/treating-data-as-code-at-two-sigma/",
+        "https://www.twosigma.com/articles/office-hours-with-portfolio-manager-grace-gu/",
+        "https://www.twosigma.com/articles/hype-vs-reality-david-siegel-on-large-language-models/",
+        "https://www.twosigma.com/articles/improving-compute-sustainability-a-case-study/",
+        "https://www.twosigma.com/articles/4-mind-sharpening-games-we-love-at-two-sigma/",
+        "https://www.twosigma.com/articles/5-career-myths-from-women-in-engineering/",
+        "https://www.twosigma.com/articles/ai-in-investment-management-2026-outlook-part-ii/",
+        "https://www.twosigma.com/articles/ai-in-investment-management-2026-outlook-part-i/",
+        "https://www.twosigma.com/articles/office-hours-with-chris-busby-global-head-of-investor-relations/",
+        "https://www.twosigma.com/articles/platform-thinking-three-views-from-two-sigma-leaders/",
+        "https://www.twosigma.com/articles/series-office-hours-with-two-sigma-leaders/",
+        "https://www.twosigma.com/articles/why-failure-is-an-option-in-science/",
+        "https://www.twosigma.com/articles/the-2025-summer-intern-program-innovation-growth-and-impact/",
+        "https://www.twosigma.com/articles/series-two-sigma-leaders-advice-for-interns/",
+        "https://www.twosigma.com/articles/empowering-scientific-excellence-the-two-sigma-phd-fellowship/",
+        "https://www.twosigma.com/articles/two-sigma-leaders-advice-for-interns-part-3/",
+        "https://www.twosigma.com/articles/icml-2025-key-ideas-on-llms-human-ai-alignment-and-more/",
+        "https://www.twosigma.com/articles/two-sigma-leaders-advice-for-interns-part-2/",
+        "https://www.twosigma.com/articles/two-sigma-leaders-advice-for-interns-part-1/",
+        "https://www.twosigma.com/articles/matt-greenwood-on-the-dev-interrupted-podcast/",
+        "https://www.twosigma.com/articles/office-hours-with-kenny-lam-ceo-of-two-sigma-asia-pacific/",
+        "https://www.twosigma.com/articles/how-to-get-the-most-from-llms/",
+        "https://www.twosigma.com/articles/the-innovation-equation-curiosity-x-the-scientific-method-at-two-sigma/",
+        "https://www.twosigma.com/articles/academic-partnerships-meet-stanford-professor-madeleine-udell/",
+        "https://www.twosigma.com/articles/from-stem-to-finance-employees-share-their-stories/",
+        "https://www.twosigma.com/articles/office-hours-with-engineering-managing-director-mae-santos/"
+      ],
+      "fetched_at": "2026-05-03T07:23:09+0900"
     }
   ]
 }

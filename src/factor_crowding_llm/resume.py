@@ -64,8 +64,8 @@ def _per_step_progress() -> list[str]:
         # All progress manifests are JSONL except oracle_kappa / consensus_matrix /
         # 2025_unwind_retroactive / dryrun_n10 which are snapshot JSONs.
         is_jsonl_key = key in {
-            "first_fetch", "letter_scrape", "13f_fetch", "factor_exposure",
-            "classify", "afp_baseline", "car",
+            "first_fetch", "letter_scrape", "13f_fetch", "13f_holdings",
+            "factor_exposure", "classify", "afp_baseline", "car",
         }
         p = manifest_path(key, jsonl=is_jsonl_key)
         if not p.exists():

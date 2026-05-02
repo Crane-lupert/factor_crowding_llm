@@ -99,6 +99,7 @@ MANIFEST_KEYS = (
     "first_fetch",          # Day 1 5-endpoint dry-run, X1 trigger #1
     "letter_scrape",        # AQR / Bridgewater / Two Sigma per (fund, period, layer)
     "13f_fetch",            # 13F SEC EDGAR submissions API per (fund, quarter, accession)
+    "13f_holdings",         # Day 5 — per-holding row from infotable.xml
     "factor_exposure",      # per (fund, quarter, factor) loading
     "classify",             # 3-vendor LLM ensemble request_id / response / cost
     "consensus_matrix",     # N fund x M factor cross-fund consensus snapshot

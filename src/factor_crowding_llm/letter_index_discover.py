@@ -46,7 +46,14 @@ def _bridgewater_filter(href: str) -> bool:
 
 
 def _two_sigma_filter(href: str) -> bool:
-    return "/insights/article/" in href or "/insights/perspectives/" in href
+    # Two Sigma's article URLs live at /articles/<slug>/, exposed via the WP
+    # articles-sitemap.xml fallback. The /insights/ index page is SPA-rendered
+    # and doesn't carry direct article hrefs.
+    return (
+        ("/articles/" in href and not href.rstrip("/").endswith("/articles"))
+        or "/insights/article/" in href
+        or "/insights/perspectives/" in href
+    )
 
 
 SOURCE_FILTERS: dict[str, Any] = {
@@ -54,6 +61,31 @@ SOURCE_FILTERS: dict[str, Any] = {
     "bridgewater": _bridgewater_filter,
     "two_sigma": _two_sigma_filter,
 }
+
+
+# Sitemap fallback URL per source. Used when the index-page crawl yields
+# 0 candidate URLs (e.g., SPA where articles aren't in the static HTML).
+# Two Sigma's main index is JS-rendered; the WP sitemap exposes articles.
+SITEMAP_FALLBACK: dict[str, str] = {
+    "two_sigma": "https://www.twosigma.com/articles-sitemap.xml",
+}
+
+
+_LOC_RE = re.compile(r"<loc>([^<]+)</loc>", re.IGNORECASE)
+
+
+def _extract_sitemap_urls(xml_text: str, source_filter: Any, max_urls: int = 30) -> list[str]:
+    out: list[str] = []
+    seen: set[str] = set()
+    for m in _LOC_RE.finditer(xml_text):
+        u = m.group(1).strip()
+        if u in seen or not source_filter(u):
+            continue
+        seen.add(u)
+        out.append(u)
+        if len(out) >= max_urls:
+            break
+    return out
 
 
 _HREF_RE = re.compile(r'href=["\']([^"\']+)["\']', re.IGNORECASE)
@@ -130,6 +162,13 @@ async def discover_all() -> list[IndexCrawl]:
         for fund, src in SOURCES.items():
             status, html = await _fetch_index_html(client, src.base_url, cf_first=src.cloudflare_likely)
             urls = _extract_article_urls(src.base_url, html, SOURCE_FILTERS[fund]) if html else []
+            # Sitemap fallback when index-page crawl yields 0 candidates (SPA case).
+            if not urls and fund in SITEMAP_FALLBACK:
+                sm_url = SITEMAP_FALLBACK[fund]
+                sm_status, sm_text = await _fetch_index_html(client, sm_url, cf_first=src.cloudflare_likely)
+                if sm_text:
+                    urls = _extract_sitemap_urls(sm_text, SOURCE_FILTERS[fund])
+                    status = sm_status
             crawls.append(IndexCrawl(fund=fund, base_url=src.base_url, status=status, n_urls=len(urls), urls=urls))
     return crawls
 

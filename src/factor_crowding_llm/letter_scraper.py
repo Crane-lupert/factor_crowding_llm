@@ -61,7 +61,7 @@ SOURCES: dict[str, LetterSource] = {
         fund="two_sigma",
         base_url="https://www.twosigma.com/insights/",
         archive_kind="html_index",
-        cloudflare_likely=False,
+        cloudflare_likely=True,  # Day 5 update: 403 to plain httpx, needs curl_cffi.
     ),
 }
 
