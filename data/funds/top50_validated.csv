@@ -1,0 +1,52 @@
+fund_short,expected_filer_full_name,role,letter_tier,priority,primary_cik,primary_company_name,status,n_alt_candidates
+aqr,AQR Capital Management,systematic_factor,A,1,0001167557,AQR CAPITAL MANAGEMENT LLC,verified,0
+bridgewater,Bridgewater Associates,macro_systematic,A,1,0001350694,"Bridgewater Associates, LP",verified,0
+two_sigma,Two Sigma Investments,systematic_quant,A,1,0001179392,"TWO SIGMA INVESTMENTS, LP",verified,0
+renaissance,Renaissance Technologies,systematic_quant,C,2,0001037389,RENAISSANCE TECHNOLOGIES LLC,verified,0
+de_shaw,D. E. Shaw & Co,multi_strat_quant,C,2,0001009268,"D. E. SHAW &amp; CO, L.P.",verified,1
+citadel,Citadel Advisors,multi_strat,B,1,0001423053,CITADEL ADVISORS LLC,verified,0
+millennium,Millennium Management,multi_strat,C,2,0001273087,MILLENNIUM MANAGEMENT LLC,verified,0
+point72,Point72 Asset Management,multi_strat_discretionary,B,2,0001603466,"Point72 Asset Management, L.P.",verified,0
+cubist_systematic,Cubist Systematic Strategies,systematic_quant,B,2,0001603465,"Cubist Systematic Strategies, LLC",verified,0
+man_group,Man Group / Man AHL,systematic_macro,A,1,0001637460,Man Group plc,verified,0
+marshall_wace,Marshall Wace,systematic_quant,B,2,0001519964,MARSHALL WACE ASIA Ltd,multi_entity,2
+pdt_partners,PDT Partners,systematic_quant,C,3,0001564702,"PDT Partners, LLC",verified,0
+capula,Capula Investment Management,fixed_income_quant,C,3,0001557017,Capula Management Ltd,verified,0
+winton,Winton Group,trend_systematic,B,2,0001612063,WINTON GROUP Ltd,verified,0
+aspect_capital,Aspect Capital,trend_systematic,B,2,0001393234,Aspect Capital LTD,verified,0
+voloridge,Voloridge Investment Management,systematic_quant,C,3,0001556921,"VOLORIDGE INVESTMENT MANAGEMENT, LLC",verified,0
+balyasny,Balyasny Asset Management,multi_strat,C,3,0001467423,"BALYASNY DEDICATED INVESTOR OFFSHORE FUND, LTD.",multi_entity,2
+schonfeld,Schonfeld Strategic Advisors,multi_strat,C,3,0001665241,Schonfeld Strategic Advisors LLC,verified,0
+exoduspoint,ExodusPoint Capital,multi_strat,C,3,0001736225,"ExodusPoint Capital Management, LP",verified,0
+walleye,Walleye Capital,multi_strat,C,3,0001758720,Walleye Capital LLC,verified,0
+brevan_howard,Brevan Howard Asset Management,macro_discretionary,B,2,0001415453,Brevan Howard Asset Management LLP,verified,0
+element_capital,Element Capital Management,macro,C,3,0001535630,ELEMENT CAPITAL MANAGEMENT LLC,verified,0
+caxton,Caxton Associates,macro_discretionary,B,2,0000872573,CAXTON ASSOCIATES LP,multi_entity,1
+tudor,Tudor Investment Corp,macro_discretionary,B,2,0000923093,TUDOR INVESTMENT CORP ET AL,verified,0
+soros_fund,Soros Fund Management,macro_long_short,B,2,0001029160,SOROS FUND MANAGEMENT LLC,verified,0
+lone_pine,Lone Pine Capital,long_short_equity,A,1,0001061165,LONE PINE CAPITAL LLC,verified,0
+tiger_global,Tiger Global Management,long_short_growth,A,1,0001167483,TIGER GLOBAL MANAGEMENT LLC,verified,0
+coatue,Coatue Management,long_short_tech,A,1,0001135730,COATUE MANAGEMENT LLC,verified,0
+viking_global,Viking Global Investors,long_short_equity,A,1,0001103804,VIKING GLOBAL INVESTORS LP,verified,0
+greenlight,Greenlight Capital,value_long_short,A,1,0001079114,GREENLIGHT CAPITAL INC,verified,0
+pershing_square,Pershing Square Capital,activist_concentrated,A,1,0001336528,"Pershing Square Capital Management, L.P.",verified,0
+third_point,Third Point LLC,event_driven_activist,A,1,0001040273,Third Point LLC,verified,0
+glenview,Glenview Capital Management,long_short_equity,B,2,0001138995,"GLENVIEW CAPITAL MANAGEMENT, LLC",verified,0
+maverick,Maverick Capital,long_short_equity,B,3,0000934639,MAVERICK CAPITAL LTD,multi_entity,1
+sculptor,Sculptor Capital Management,multi_strat,B,3,0001403256,"Sculptor Capital Management, Inc.",verified,0
+davidson_kempner,Davidson Kempner Capital Management,multi_strat,B,3,0000937617,DAVIDSON KEMPNER CAPITAL MANAGEMENT LLC,multi_entity,1
+king_street,King Street Capital,credit_distressed,B,3,0001218199,"KING STREET CAPITAL MANAGEMENT, L.P.",verified,0
+anchorage,Anchorage Capital,credit_distressed,B,3,0002007642,"Anchorage Capital Advisors, L.P.",multi_entity,1
+farallon,Farallon Capital Management,multi_strat,B,3,0000909661,FARALLON CAPITAL MANAGEMENT LLC,verified,0
+egerton,Egerton Capital,long_short_equity,B,3,0001581811,Egerton Capital (UK) LLP,multi_entity,1
+pelham,Pelham Capital,long_short_equity,B,3,0001654111,Pelham Capital Ltd.,verified,0
+brevan_systematic,Brevan Howard Systematic,systematic_macro,C,3,0001547398,DG Systematic Trading Fund Ltd,multi_entity,1
+numeric_investors,Numeric Investors / Man Numeric,systematic_factor,B,2,0000872480,NUMERIC INVESTORS LIMITED PARTNERSHIP,multi_entity,1
+acadian,Acadian Asset Management,systematic_factor,A,1,0000916542,ACADIAN ASSET MANAGEMENT LLC,verified,0
+panagora,PanAgora Asset Management,systematic_factor,B,2,0000883677,PANAGORA ASSET MANAGEMENT INC,verified,0
+first_quadrant,First Quadrant,systematic_factor,B,3,0001014736,FIRST QUADRANT LLC/CA,verified,0
+capstone,Capstone Investment Advisors,vol_systematic,B,3,0001580101,"Capstone Investment Advisors (Netherlands), B.V.",multi_entity,1
+squarepoint,Squarepoint Capital,systematic_quant,C,3,0001642575,Squarepoint Ops LLC,verified,0
+quoniam,Quoniam Asset Management,systematic_factor,B,3,0001655374,Quoniam Asset Management GmbH,verified,0
+robeco_quant,Robeco Quantitative,systematic_factor,B,3,0001418773,Robeco Institutional Asset Management B.V.,ambiguous,4
+graham_global,Graham Global Investment Fund,systematic_macro,C,3,0001521634,"Graham Global Discretionary ASP Fund, a series of Alternative Strategies Managed Futures &amp; Commodities Platform, LLC",multi_entity,2
