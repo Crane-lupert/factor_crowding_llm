@@ -251,6 +251,172 @@ class FactorExposureRegressor:
         return {f: float(beta[i + 1]) for i, f in enumerate(self.factors)}
 
 
+# ----- Day 12 PoC: per-fund quarterly value pct-change regression -----
+
+def _quarter_end_date(period_iso: str) -> date | None:
+    """Convert 'YYYY-MM-DD' (typically quarter-end) to date."""
+    try:
+        return date.fromisoformat(period_iso)
+    except (TypeError, ValueError):
+        return None
+
+
+def aggregate_to_quarterly(daily_df: pd.DataFrame, value_cols: list[str]) -> pd.DataFrame:
+    """Aggregate Ken French daily factor returns to quarterly cumulative."""
+    df = daily_df.copy()
+    df["date"] = pd.to_datetime(df["date"])
+    df["quarter_end"] = df["date"].dt.to_period("Q").dt.end_time.dt.date
+    # Per quarter, cumulative compound return: product(1+r) - 1.
+    out = []
+    for qe, sub in df.groupby("quarter_end"):
+        row = {"quarter_end": qe}
+        for c in value_cols:
+            r = sub[c].dropna()
+            if len(r) == 0:
+                row[c] = float("nan")
+            else:
+                row[c] = float((1.0 + r).prod() - 1.0)
+        out.append(row)
+    return pd.DataFrame(out).sort_values("quarter_end").reset_index(drop=True)
+
+
+@dataclass
+class FundQuarterlyReturns:
+    fund_short: str
+    quarter_end: str        # ISO YYYY-MM-DD
+    value_thousands: float
+    n_holdings: int
+    pct_change_from_prev: float | None  # period return proxy
+
+    def to_dict(self) -> dict[str, Any]:
+        return self.__dict__
+
+
+def compute_fund_quarterly_returns(holdings_df: pd.DataFrame) -> list[FundQuarterlyReturns]:
+    """Per (fund_short, period_of_report), sum value_thousands, then pct-change.
+
+    NOTE: capital flows distort this proxy. For Phase 1 PoC + Day 17-18 AFP
+    gate, we accept this bias and document it in the audit.
+    """
+    if holdings_df.empty:
+        return []
+    grouped = holdings_df.groupby(["fund_short", "period_of_report"], as_index=False).agg(
+        value_thousands=("value_thousands", "sum"),
+        n_holdings=("cusip", "nunique"),
+    )
+    out: list[FundQuarterlyReturns] = []
+    for fund, sub in grouped.groupby("fund_short"):
+        sub = sub.sort_values("period_of_report").reset_index(drop=True)
+        for i, row in sub.iterrows():
+            if i == 0:
+                pct = None
+            else:
+                prev_v = sub.loc[i - 1, "value_thousands"]
+                cur_v = row["value_thousands"]
+                pct = (cur_v / prev_v - 1.0) if prev_v and prev_v > 0 else None
+            out.append(FundQuarterlyReturns(
+                fund_short=fund,
+                quarter_end=row["period_of_report"],
+                value_thousands=float(row["value_thousands"]),
+                n_holdings=int(row["n_holdings"]),
+                pct_change_from_prev=float(pct) if pct is not None else None,
+            ))
+    return out
+
+
+async def run_factor_regression() -> dict[str, Any]:
+    """Day 12 PoC factor-exposure regression. Per fund:
+    - Build quarterly value time-series from holdings.
+    - Compute pct-change as fund return proxy.
+    - Regress on FF5 + Momentum quarterly factor returns.
+    - Persist loadings to manifest_factor_exposure.jsonl.
+
+    Returns summary dict.
+    """
+    agg = HoldingsAggregator()
+    holdings_df = agg.load_holdings()
+    if holdings_df.empty:
+        return {"error": "no holdings — run thirteenf_parser --all first"}
+
+    fund_q_returns = compute_fund_quarterly_returns(holdings_df)
+    print(f"Fund-quarter return rows: {len(fund_q_returns)}")
+    fq_df = pd.DataFrame([r.to_dict() for r in fund_q_returns])
+    fq_df["quarter_end_dt"] = pd.to_datetime(fq_df["quarter_end"]).dt.to_period("Q").dt.end_time.dt.date
+
+    # Load Ken French factors quarterly.
+    loader = KenFrenchLoader()
+    timeout = httpx.Timeout(60.0, connect=15.0, read=120.0)
+    async with httpx.AsyncClient(timeout=timeout, follow_redirects=True) as client:
+        ff5 = await loader.get_ff5_daily(client)
+        mom = await loader.get_momentum_daily(client)
+    # Aggregate to quarterly.
+    ff5_q = aggregate_to_quarterly(ff5, ["Mkt-RF", "SMB", "HML", "RMW", "CMA", "RF"])
+    mom_q = aggregate_to_quarterly(mom, ["Mom"])
+    factors_q = ff5_q.merge(mom_q, on="quarter_end", how="inner")
+    factors_q["quarter_end"] = pd.to_datetime(factors_q["quarter_end"]).dt.to_period("Q").dt.end_time.dt.date
+    print(f"Quarterly factor rows (FF5+Mom): {len(factors_q)} ({factors_q['quarter_end'].min()} → {factors_q['quarter_end'].max()})")
+
+    # Regression per fund.
+    factor_cols = ["Mkt-RF", "SMB", "HML", "RMW", "CMA", "Mom"]
+    summary = {
+        "started_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+        "n_funds": int(fq_df["fund_short"].nunique()),
+        "factor_cols": factor_cols,
+        "per_fund": [],
+    }
+    regressor = FactorExposureRegressor(factors=("mkt", "smb", "hml", "rmw", "cma", "mom"))
+    # Map factor codes to FF column names.
+    code_to_col = {
+        "mkt": "Mkt-RF", "smb": "SMB", "hml": "HML",
+        "rmw": "RMW", "cma": "CMA", "mom": "Mom",
+    }
+    for fund, fund_df in fq_df.groupby("fund_short"):
+        fund_df = fund_df.dropna(subset=["pct_change_from_prev"]).copy()
+        if len(fund_df) < 6:
+            summary["per_fund"].append({
+                "fund_short": fund, "n_quarters": len(fund_df), "skipped": True,
+                "reason": "<6 quarters",
+            })
+            continue
+        # Compute excess return: fund return − RF.
+        merged = fund_df.merge(factors_q, left_on="quarter_end_dt", right_on="quarter_end", how="inner")
+        if len(merged) < 6:
+            summary["per_fund"].append({
+                "fund_short": fund, "n_quarters": len(merged), "skipped": True,
+                "reason": "<6 merged quarters",
+            })
+            continue
+        y = (merged["pct_change_from_prev"] - merged["RF"]).values
+        X = merged[[code_to_col[c] for c in regressor.factors]].values
+        X_full = np.column_stack([np.ones(len(merged)), X])
+        try:
+            beta, residuals, rank, s = np.linalg.lstsq(X_full, y, rcond=None)
+        except np.linalg.LinAlgError:
+            summary["per_fund"].append({
+                "fund_short": fund, "skipped": True, "reason": "lstsq error",
+            })
+            continue
+        # R² calc.
+        y_hat = X_full @ beta
+        ss_res = float(((y - y_hat) ** 2).sum())
+        ss_tot = float(((y - y.mean()) ** 2).sum())
+        r2 = 1.0 - ss_res / ss_tot if ss_tot > 0 else float("nan")
+        loadings = {f: float(beta[i + 1]) for i, f in enumerate(regressor.factors)}
+        loadings["alpha_quarterly"] = float(beta[0])
+        loadings["fund_short"] = fund
+        loadings["n_quarters"] = int(len(merged))
+        loadings["r2"] = float(r2)
+        loadings["q_min"] = str(merged["quarter_end_dt"].min())
+        loadings["q_max"] = str(merged["quarter_end_dt"].max())
+        # Persist.
+        append_jsonl(manifest_path("factor_exposure", jsonl=True), loadings)
+        summary["per_fund"].append(loadings)
+    summary["finished_at"] = time.strftime("%Y-%m-%dT%H:%M:%S%z")
+    snapshot = REPO_ROOT / "data" / "factor_exposure_summary.json"
+    snapshot.write_text(json.dumps(summary, indent=2, ensure_ascii=False, default=str), encoding="utf-8")
+    return summary
+
+
 # ----- Skeleton-check entrypoint -----
 
 async def skeleton_check() -> dict[str, Any]:
@@ -310,12 +476,26 @@ def main() -> int:
             pass
     p = argparse.ArgumentParser()
     p.add_argument("--skeleton-check", action="store_true", help="Day 5 readiness check")
+    p.add_argument("--regress", action="store_true", help="Day 12 PoC: per-fund pct-change regression on FF5+Mom")
     args = p.parse_args()
-    if args.skeleton_check or True:  # default to skeleton-check Day 5
-        import asyncio
-        out = asyncio.run(skeleton_check())
-        print(json.dumps(out, indent=2, ensure_ascii=False, default=str))
+    import asyncio
+    if args.regress:
+        out = asyncio.run(run_factor_regression())
+        if "error" in out:
+            print("ABORT:", out["error"])
+            return 4
+        print(f"\n=== Factor exposure regression ({out['n_funds']} funds) ===")
+        for r in out["per_fund"]:
+            if r.get("skipped"):
+                print(f"  [SKIP] {r['fund_short']}: {r.get('reason')}")
+                continue
+            print(f"  {r['fund_short']:18s} q={r['n_quarters']:3d} R²={r['r2']:+.3f}  "
+                  f"β: mkt={r.get('mkt',0):+.2f} smb={r.get('smb',0):+.2f} "
+                  f"hml={r.get('hml',0):+.2f} mom={r.get('mom',0):+.2f}")
         return 0
+    out = asyncio.run(skeleton_check())
+    print(json.dumps(out, indent=2, ensure_ascii=False, default=str))
+    return 0
 
 
 if __name__ == "__main__":
