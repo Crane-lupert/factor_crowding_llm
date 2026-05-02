@@ -39,11 +39,24 @@ Per-fund stance toward each named factor in the letter:
 ## 3. Decision tree
 
 ```
-Q1. Is the factor named in the letter? (synonym map below)
-    No  → label = "not_mentioned" (don't emit a row).
+Q0 (HARD GATE — Day 7 revision). Does the letter contain at least one
+    LITERAL synonym word from the factor's synonym list (case-insensitive
+    substring match)? E.g., for `hml` the letter must contain "value",
+    "deep value", "value spread", "book-to-market", "earnings yield",
+    "P/B", "buying cheap", or the literal "hml" / "HML".
+    Generic words like "growth", "support US", "speculative" do NOT count
+    unless they are listed below.
+    No  → label = "not_mentioned" (don't emit a row). DO NOT INFER from
+          general macro / market commentary. The evidence_quote you emit
+          MUST contain one of the literal synonyms.
+    Yes → continue to Q1.
+
+Q1. Now that the factor is *named*, is the letter taking a stance on it?
+    No  → label = "not_mentioned". (Just naming a factor in passing
+          without a stance is not a labelable mention.)
     Yes → continue.
 
-Q2. Does the letter take an explicit directional stance on this factor?
+Q2. Does the letter take an explicit DIRECTIONAL stance on this factor?
     No  → "neutral".
     Yes → continue.
 
@@ -60,6 +73,8 @@ Q5. Is the fund increasing/positive on the factor or decreasing/negative?
     Increasing/positive  → "over_weight".
     Decreasing/negative  → "under_weight".
 ```
+
+**Day 7 amendment**: Q0 is a HARD GATE. The `evidence_quote` field MUST contain the literal synonym verbatim (case-insensitive). Rows whose evidence_quote does not contain a literal synonym are dropped at parse time. This stops loose interpretive matching (e.g., "support US growth" → mkt over_weight) which produced -0.066 Fleiss κ on the Day 6 pilot.
 
 ## 4. Synonym map (factor name → letter phrasing)
 
@@ -147,25 +162,42 @@ Per-letter output (one record per labeled factor; rows where factor not mentione
 
 Three vendors emit independently → majority vote → final label per (letter_id, factor).
 
-## 10. Prompt template (oracle pilot)
+## 10. Prompt template (oracle pilot, Day 7 revision)
 
 ```
-You are a precise factor-sentiment labeler. Given a hedge fund letter excerpt, identify which of the 8 X1 factors are explicitly named (by synonym; see list), and for each named factor emit one of 5 sentiment labels per the decision tree.
+You are a precise factor-sentiment labeler. Given a hedge fund letter excerpt, identify which of the 8 X1 factors are EXPLICITLY named (by literal synonym substring; see list), and for each named factor emit one of 5 sentiment labels per the decision tree.
 
-Factors: mkt, smb, hml, rmw, cma, mom, qmj, bab.
-Sentiment labels: over_weight, under_weight, neutral, hedge, contrarian.
+HARD GATE (Q0): the letter MUST contain a literal synonym word from the list below for that factor. The evidence_quote MUST contain that literal synonym verbatim (case-insensitive). DO NOT INFER factor mentions from general macro / market commentary. If the literal synonym is absent, do NOT emit a row.
+
+Factors and their literal synonyms (only these strings count):
+- mkt: "market", "broad equity", "S&P", "equity beta", "stock market", "Mkt-RF", "market beta", "MKT"
+- smb: "size factor", "small cap", "smid", "small-cap premium", "small minus big", "small-minus-big", "SMB"
+- hml: "value", "deep value", "value spread", "book-to-market", "earnings yield", "P/B", "buying cheap", "HML", "value factor"
+- rmw: "profitability factor", "operating profitability", "ROE", "ROA", "RMW", "robust minus weak", "robust-minus-weak"
+- cma: "investment factor", "asset growth", "conservative-minus-aggressive", "CMA", "low-investment", "conservative minus aggressive"
+- mom: "momentum", "trend", "winners", "MOM", "12-1 momentum", "trend-following", "trend following", "momentum factor"
+- qmj: "quality", "quality-minus-junk", "QMJ", "junk", "high quality", "high-quality", "Asness quality", "quality factor"
+- bab: "low-vol", "low volatility", "low vol", "betting-against-beta", "BAB", "low-beta", "low beta", "min-vol", "min vol", "minimum volatility"
+
+Sentiment labels (Q3-Q5 in the decision tree):
+- over_weight: fund is currently long/over-weight/increasing exposure to this factor.
+- under_weight: fund is currently short/under-weight/reducing exposure.
+- neutral: factor named but no directional stance taken.
+- hedge: fund hedges/neutralizes the factor (factor-hedged book), NOT betting against.
+- contrarian: fund actively bets AGAINST current consensus / "the herd".
 
 Rules:
-- Only emit a row if the factor is explicitly named (synonym match). Do not infer factor stance from generic market commentary.
-- Take the most recent / dominant directional stance the letter expresses on that factor.
-- Hedge = neutralizing exposure to the factor (factor-hedged book), NOT betting against the factor.
-- Contrarian = explicitly framed as taking the opposite side of consensus or the crowd.
-- If the letter is neutral / non-committal but mentions the factor, label "neutral".
+- HARD GATE Q0: only emit a row if the literal synonym appears in the letter AND in evidence_quote.
+- Take the most recent / dominant directional stance.
+- Hedge ≠ contrarian. Hedge means neutralizing exposure; contrarian means betting against consensus.
+- If the letter is non-committal but the literal synonym appears, label "neutral".
 
-Output JSON array with one object per (factor_named_in_letter):
-{"factor": "<code>", "label": "<class>", "evidence_quote": "<≤20 words>", "confidence": <0..1>}
+Output ONLY a single JSON array (no markdown fence, no commentary):
+  [{{"factor": "<code>", "label": "<class>", "evidence_quote": "<≤30 words containing the literal synonym>", "confidence": <0..1>}}]
 
-Letter (period {period_of_report}, stratum {stratum}):
+If no factors are explicitly named, output: []
+
+Letter (period {period}, fund {fund_short}):
 ---
 {letter_text}
 ---

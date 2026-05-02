@@ -1,15 +1,14 @@
 {
-  "started_at": "2026-05-03T07:30:09+0900",
-  "n_seeds": 20,
-  "pass_count": 20,
+  "started_at": "2026-05-03T08:00:58+0900",
+  "n_seeds": 41,
+  "pass_count": 41,
   "yield_pct": 100.0,
   "by_layer": {
-    "curl_cffi": 20
+    "curl_cffi": 41
   },
   "by_fund_seed_count": {
-    "aqr": 8,
-    "bridgewater": 6,
-    "two_sigma": 6
+    "aqr": 11,
+    "bridgewater": 30
   },
   "discovery": [
     {
@@ -30,7 +29,7 @@
         "https://www.aqr.com/Insights/Research/Tax-Aware-Investing/Food-for-Thought-Tracking-Error",
         "https://www.aqr.com/Insights/Research/White-Papers/Bond-Market-Focus-Yield-Curves-and-Mean-Reverting-Rate-Expectations"
       ],
-      "fetched_at": "2026-05-03T07:30:03+0900"
+      "fetched_at": "2026-05-03T08:00:48+0900"
     },
     {
       "fund": "bridgewater",
@@ -69,46 +68,8 @@
         "https://www.bridgewater.com/research-and-insights/world-bank-president-ajay-banga-speaks-with-ceo-nir-bar-dea-on-the-future-of-development-in-africa",
         "https://www.bridgewater.com/research-and-insights/changing-sub-saharan-africas-growth-trajectory"
       ],
-      "fetched_at": "2026-05-03T07:30:03+0900"
-    },
-    {
-      "fund": "two_sigma",
-      "base_url": "https://www.twosigma.com/insights/",
-      "status": 200,
-      "n_urls": 30,
-      "urls": [
-        "https://www.twosigma.com/articles/hype-vs-reality-david-siegel-on-large-language-models/",
-        "https://www.twosigma.com/articles/improving-compute-sustainability-a-case-study/",
-        "https://www.twosigma.com/articles/4-mind-sharpening-games-we-love-at-two-sigma/",
-        "https://www.twosigma.com/articles/ai-in-investment-management-2026-outlook-part-ii/",
-        "https://www.twosigma.com/articles/ai-in-investment-management-2026-outlook-part-i/",
-        "https://www.twosigma.com/articles/platform-thinking-three-views-from-two-sigma-leaders/",
-        "https://www.twosigma.com/articles/why-failure-is-an-option-in-science/",
-        "https://www.twosigma.com/articles/the-2025-summer-intern-program-innovation-growth-and-impact/",
-        "https://www.twosigma.com/articles/series-two-sigma-leaders-advice-for-interns/",
-        "https://www.twosigma.com/articles/empowering-scientific-excellence-the-two-sigma-phd-fellowship/",
-        "https://www.twosigma.com/articles/two-sigma-leaders-advice-for-interns-part-3/",
-        "https://www.twosigma.com/articles/icml-2025-key-ideas-on-llms-human-ai-alignment-and-more/",
-        "https://www.twosigma.com/articles/two-sigma-leaders-advice-for-interns-part-2/",
-        "https://www.twosigma.com/articles/two-sigma-leaders-advice-for-interns-part-1/",
-        "https://www.twosigma.com/articles/how-to-get-the-most-from-llms/",
-        "https://www.twosigma.com/articles/the-innovation-equation-curiosity-x-the-scientific-method-at-two-sigma/",
-        "https://www.twosigma.com/articles/academic-partnerships-meet-stanford-professor-madeleine-udell/",
-        "https://www.twosigma.com/articles/from-stem-to-finance-employees-share-their-stories/",
-        "https://www.twosigma.com/articles/why-human-intuition-is-essential-in-machine-learning/",
-        "https://www.twosigma.com/articles/bidirectional-recurrent-neural-networks/",
-        "https://www.twosigma.com/articles/a-24x-speedup-for-reinforcement-learning-with-rllib-ray/",
-        "https://www.twosigma.com/articles/thematic-research-forecasting-factor-returns/",
-        "https://www.twosigma.com/articles/gradient-sparsification-for-communication-efficient-distributed-optimization/",
-        "https://www.twosigma.com/articles/graph-oracle-models-lower-bounds-and-gaps-for-parallel-stochastic-optimization/",
-        "https://www.twosigma.com/articles/sparse-pca-from-sparse-linear-regression/",
-        "https://www.twosigma.com/articles/a-secure-cloud-with-minimal-provider-trust/",
-        "https://www.twosigma.com/articles/two-sigma-announces-leadership-changes/",
-        "https://www.twosigma.com/articles/meet-your-match-at-the-grace-hopper-celebration/",
-        "https://www.twosigma.com/articles/two-sigma-announces-acquisition-of-hivemind-software/",
-        "https://www.twosigma.com/articles/mike-schuster-wins-ieee-sps-sustained-impact-paper-award/"
-      ],
-      "fetched_at": "2026-05-03T07:30:04+0900"
+      "fetched_at": "2026-05-03T08:00:49+0900"
     }
-  ]
+  ],
+  "quality_weighted": true
 }

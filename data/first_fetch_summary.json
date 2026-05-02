@@ -1,11 +1,11 @@
 {
-  "started_at": "2026-05-02T23:55:28+0900",
+  "started_at": "2026-05-03T08:05:20+0900",
   "endpoints": [
     {
       "name": "aqr_insights",
       "role": "core",
       "url": "https://www.aqr.com/Insights",
-      "attempt_ts": "2026-05-02T23:55:30+0900",
+      "attempt_ts": "2026-05-03T08:05:20+0900",
       "http_status": 200,
       "content_type": "text/html; charset=utf-8",
       "content_length": 64770,
@@ -26,7 +26,7 @@
       "name": "sec_submissions_aqr",
       "role": "core",
       "url": "https://data.sec.gov/submissions/CIK0001167557.json",
-      "attempt_ts": "2026-05-02T23:55:30+0900",
+      "attempt_ts": "2026-05-03T08:05:20+0900",
       "http_status": 200,
       "content_type": "application/json",
       "content_length": 19641,
@@ -47,7 +47,7 @@
       "name": "ken_french_data_library",
       "role": "core",
       "url": "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html",
-      "attempt_ts": "2026-05-02T23:55:30+0900",
+      "attempt_ts": "2026-05-03T08:05:20+0900",
       "http_status": 200,
       "content_type": "text/html",
       "content_length": 15229,
@@ -68,7 +68,7 @@
       "name": "bridgewater_research",
       "role": "fallback",
       "url": "https://www.bridgewater.com/research-and-insights",
-      "attempt_ts": "2026-05-02T23:55:30+0900",
+      "attempt_ts": "2026-05-03T08:05:20+0900",
       "http_status": 200,
       "content_type": "text/html;charset=UTF-8",
       "content_length": 39375,
@@ -89,7 +89,7 @@
       "name": "two_sigma_insights",
       "role": "fallback",
       "url": "https://www.twosigma.com/insights/",
-      "attempt_ts": "2026-05-02T23:55:32+0900",
+      "attempt_ts": "2026-05-03T08:05:22+0900",
       "http_status": 200,
       "content_type": "text/html; charset=UTF-8",
       "content_length": 193435,
@@ -113,5 +113,5 @@
   "fallback_total": 2,
   "abandoned_block_classes": [],
   "verdict": "PASS",
-  "finished_at": "2026-05-02T23:55:32+0900"
+  "finished_at": "2026-05-03T08:05:22+0900"
 }

@@ -44,17 +44,18 @@ LETTER_INDEX_SUMMARY = REPO_ROOT / "data" / "letter_subsample_summary.json"
 # labeling. Tightened filters require a non-empty slug after the section
 # component AND, for Two Sigma, exclude obvious non-investment slugs.
 
-# Section headers AQR uses for their actual research articles. Article URLs
-# look like /Insights/Research/<paper-slug> or /Insights/Perspectives/<post-slug>.
-_AQR_SECTIONS = ("Research", "Perspectives", "Alternative-Thinking", "Articles", "Journal-Article", "Working-Paper")
+# Day 7 revision — AQR oracle pilot focuses ONLY on Cliff's Perspectives
+# (the actual investor-commentary section). The /Insights/Research/* papers
+# turned out to be tax-strategy + working-paper content with very little
+# factor-positioning text — Day 6 oracle κ pilot returned -0.066 with that
+# corpus. Cliff's Perspectives are quarterly investor letters with factor
+# stances; that's what the labeler is built for.
+_AQR_SECTIONS = ("Perspectives", "Alternative-Thinking", "Articles", "Journal-Article", "Working-Paper", "Research")
 
 
 def _aqr_filter(href: str) -> bool:
     if "/Insights/" not in href:
         return False
-    # Accept slug after section (1- or 2-level path under the section, since
-    # AQR places series pages at /Insights/Research/Alternative-Thinking and
-    # individual papers at /Insights/Research/Alternative-Thinking/<paper-slug>).
     for sec in _AQR_SECTIONS:
         prefix = f"/Insights/{sec}/"
         if prefix in href:
@@ -62,9 +63,17 @@ def _aqr_filter(href: str) -> bool:
             if not tail:
                 continue
             depth = tail.count("/")
-            if depth <= 1:  # accept both <slug> and <series>/<paper-slug>
+            if depth <= 1:
                 return True
     return False
+
+
+def _aqr_perspectives_only_filter(href: str) -> bool:
+    """Stricter Day 7 filter — only Cliff's Perspectives (factor-stance text)."""
+    if "/Insights/Perspectives/" not in href:
+        return False
+    tail = href.split("/Insights/Perspectives/", 1)[1].rstrip("/")
+    return bool(tail) and tail.count("/") <= 1
 
 
 def _bridgewater_filter(href: str) -> bool:
@@ -219,17 +228,13 @@ async def discover_all() -> list[IndexCrawl]:
 
 
 def _allocate_n20(crawls: list[IndexCrawl], n: int = 20) -> list[tuple[str, str, str]]:
-    """Allocate n=20 letter URLs across sources, weighting Tier-A funds equally.
-    Returns list of (fund_short, period_proxy, url)."""
+    """Equal-share allocation across sources (Day 4 default)."""
     out: list[tuple[str, str, str]] = []
     per_source = max(1, n // max(1, len(crawls)))
     for c in crawls:
         for i, url in enumerate(c.urls[:per_source]):
-            # Use a synthetic period (year-only proxy) — Day 5 task is to extract
-            # actual publication date from the article page.
             period = f"unknown_{i+1}"
             out.append((c.fund, period, url))
-    # Top up to n if we ran short.
     if len(out) < n:
         for c in crawls:
             for i, url in enumerate(c.urls[per_source:per_source*2]):
@@ -237,6 +242,21 @@ def _allocate_n20(crawls: list[IndexCrawl], n: int = 20) -> list[tuple[str, str,
                     break
                 out.append((c.fund, f"unknown_x{i+1}", url))
     return out[:n]
+
+
+def _allocate_quality_weighted(crawls: list[IndexCrawl], n: int = 50) -> list[tuple[str, str, str]]:
+    """Day 7 quality-weighted allocation. Take MORE per source first (so we
+    have a candidate pool ≥ 2-3x the target), then the caller fetches all,
+    scores by factor_kw density, and picks top-n.
+
+    Returns broad pool of (fund, period_proxy, url) — caller is expected to
+    fetch and rank.
+    """
+    out: list[tuple[str, str, str]] = []
+    for c in crawls:
+        for i, url in enumerate(c.urls[: max(n, 30)]):
+            out.append((c.fund, f"unknown_{c.fund[:3]}_{i+1}", url))
+    return out
 
 
 def _persist_seed_csv(seeds: list[tuple[str, str, str]]) -> None:
@@ -249,21 +269,37 @@ def _persist_seed_csv(seeds: list[tuple[str, str, str]]) -> None:
 
 
 def main() -> int:
+    import argparse
     for stream in (sys.stdout, sys.stderr):
         try:
             stream.reconfigure(encoding="utf-8", errors="replace")  # type: ignore[union-attr]
         except (AttributeError, ValueError):
             pass
 
+    p = argparse.ArgumentParser()
+    p.add_argument("--n", type=int, default=20)
+    p.add_argument("--quality-weighted", action="store_true",
+                   help="Day 7 mode: fetch a broad pool, score by factor_kw density, persist top-n")
+    p.add_argument("--exclude-source", action="append", default=[],
+                   help="Drop a source from discovery (e.g., --exclude-source two_sigma)")
+    args = p.parse_args()
+
     print("=== Letter index discovery (AQR + Bridgewater + Two Sigma) ===")
     crawls = asyncio.run(discover_all())
+    if args.exclude_source:
+        crawls = [c for c in crawls if c.fund not in args.exclude_source]
+        print(f"  (excluded sources: {args.exclude_source})")
     for c in crawls:
         print(f"  {c.fund:12s} status={c.status} found {c.n_urls:3d} candidate URLs")
         for u in c.urls[:3]:
             print(f"      - {u}")
 
-    seeds = _allocate_n20(crawls, n=20)
-    print(f"\nAllocated n={len(seeds)} for sub-sample crawl:")
+    if args.quality_weighted:
+        seeds = _allocate_quality_weighted(crawls, n=args.n)
+        print(f"\nQuality-weighted broad pool: {len(seeds)} URLs (will fetch all + rank by factor_kw density)")
+    else:
+        seeds = _allocate_n20(crawls, n=args.n)
+        print(f"\nAllocated n={len(seeds)} for sub-sample crawl:")
     by_fund: dict[str, int] = {}
     for fs, _, _ in seeds:
         by_fund[fs] = by_fund.get(fs, 0) + 1
@@ -275,16 +311,26 @@ def main() -> int:
         print("\nNo seeds discovered — abort.")
         return 4
 
-    print("\n=== n=20 letter scrape sub-sample ===")
+    print(f"\n=== Letter scrape (n={len(seeds)}) ===")
     outcomes = asyncio.run(n20_subsample_pilot(seeds))
     pass_n = sum(1 for o in outcomes if o.pass_)
-    print(f"Pass: {pass_n}/{len(outcomes)} = {100*pass_n/max(1,len(outcomes)):.1f}%")
+    print(f"Fetch pass: {pass_n}/{len(outcomes)} = {100*pass_n/max(1,len(outcomes)):.1f}%")
     by_layer: dict[str, int] = {}
     for o in outcomes:
         by_layer[o.layer] = by_layer.get(o.layer, 0) + 1
     print("Layer distribution:")
     for k, v in sorted(by_layer.items()):
         print(f"  {k:18s} : {v}")
+
+    if args.quality_weighted:
+        from .letter_text_extract import list_cached_letters
+        letters = list_cached_letters()
+        letters.sort(key=lambda l: (-l.factor_kw_hits, -l.char_count))
+        top = letters[: args.n]
+        print(f"\nTop-{args.n} by factor_kw density (quality-weighted picks for oracle pilot):")
+        for l in top:
+            print(f"  {l.fund_short:12s} chars={l.char_count:6d} kw={l.factor_kw_hits}")
+
     summary = {
         "started_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
         "n_seeds": len(seeds),
@@ -293,6 +339,7 @@ def main() -> int:
         "by_layer": by_layer,
         "by_fund_seed_count": by_fund,
         "discovery": [c.__dict__ for c in crawls],
+        "quality_weighted": args.quality_weighted,
     }
     LETTER_INDEX_SUMMARY.write_text(
         json.dumps(summary, indent=2, ensure_ascii=False, default=str),

@@ -92,42 +92,80 @@ LABELS_4_WITH_NM = ("positive", "negative", "neutral_or_hedge", "not_mentioned")
 FACTORS = ("mkt", "smb", "hml", "rmw", "cma", "mom", "qmj", "bab")
 
 
-# ----- Prompt construction (LABELER_GUIDE §10 verbatim) -----
+# ----- Prompt construction (LABELER_GUIDE §10 Day 7 revision) -----
+#
+# Day 7 amendment: Q0 HARD GATE — literal synonym in letter AND evidence_quote.
+# The set of accepted synonyms per factor is also enforced post-parse in
+# `_validate_literal_synonym()` to drop any rows whose evidence_quote doesn't
+# contain a literal synonym (Llama interpretive false-positives).
 
-PROMPT_TEMPLATE = """You are a precise factor-sentiment labeler. Given a hedge fund letter excerpt, identify which of the 8 X1 factors are explicitly named (by synonym; see list), and for each named factor emit one of 5 sentiment labels per the decision tree.
+FACTOR_SYNONYMS: dict[str, tuple[str, ...]] = {
+    "mkt": ("market", "broad equity", "s&p", "equity beta", "stock market", "mkt-rf", "market beta", "mkt"),
+    "smb": ("size factor", "small cap", "smid", "small-cap premium", "small minus big", "small-minus-big", "smb"),
+    "hml": ("value", "deep value", "value spread", "book-to-market", "earnings yield", "p/b", "buying cheap", "hml", "value factor"),
+    "rmw": ("profitability factor", "operating profitability", "roe", "roa", "rmw", "robust minus weak", "robust-minus-weak"),
+    "cma": ("investment factor", "asset growth", "conservative-minus-aggressive", "cma", "low-investment", "conservative minus aggressive"),
+    "mom": ("momentum", "trend", "winners", "mom", "12-1 momentum", "trend-following", "trend following", "momentum factor"),
+    "qmj": ("quality", "quality-minus-junk", "qmj", "junk", "high quality", "high-quality", "asness quality", "quality factor"),
+    "bab": ("low-vol", "low volatility", "low vol", "betting-against-beta", "bab", "low-beta", "low beta", "min-vol", "min vol", "minimum volatility"),
+}
 
-Factors and their synonyms:
-- mkt: market, broad equity, S&P, equity beta
-- smb: size, small cap, smid, small-cap premium, small-minus-big
-- hml: value, deep value, value spread, book-to-market, P/B, buying cheap
-- rmw: profitability, operating profitability, ROE, ROA, RMW
-- cma: investment factor, asset growth, conservative-minus-aggressive, CMA, low-investment
-- mom: momentum, trend, winners, MOM, 12-1 momentum, trend-following
-- qmj: quality, quality-minus-junk, QMJ, junk, high quality, Asness quality
-- bab: low-vol, low volatility, betting-against-beta, BAB, low-beta, min-vol
+
+PROMPT_TEMPLATE = """You are a precise factor-sentiment labeler. Given a hedge fund letter excerpt, identify which of the 8 X1 factors are EXPLICITLY named (by literal synonym substring; see list), and for each named factor emit one of 5 sentiment labels per the decision tree.
+
+HARD GATE (Q0): the letter MUST contain a literal synonym word from the list below for that factor. The evidence_quote MUST contain that literal synonym verbatim (case-insensitive). DO NOT INFER factor mentions from general macro / market commentary. If the literal synonym is absent, do NOT emit a row.
+
+Factors and their literal synonyms (only these strings count):
+- mkt: "market", "broad equity", "S&P", "equity beta", "stock market", "Mkt-RF", "market beta", "MKT"
+- smb: "size factor", "small cap", "smid", "small-cap premium", "small minus big", "small-minus-big", "SMB"
+- hml: "value", "deep value", "value spread", "book-to-market", "earnings yield", "P/B", "buying cheap", "HML", "value factor"
+- rmw: "profitability factor", "operating profitability", "ROE", "ROA", "RMW", "robust minus weak", "robust-minus-weak"
+- cma: "investment factor", "asset growth", "conservative-minus-aggressive", "CMA", "low-investment", "conservative minus aggressive"
+- mom: "momentum", "trend", "winners", "MOM", "12-1 momentum", "trend-following", "trend following", "momentum factor"
+- qmj: "quality", "quality-minus-junk", "QMJ", "junk", "high quality", "high-quality", "Asness quality", "quality factor"
+- bab: "low-vol", "low volatility", "low vol", "betting-against-beta", "BAB", "low-beta", "low beta", "min-vol", "min vol", "minimum volatility"
 
 Sentiment labels:
 - over_weight: fund is currently long/over-weight/increasing exposure to this factor.
 - under_weight: fund is currently short/under-weight/reducing exposure.
-- neutral: factor mentioned but no directional stance taken.
-- hedge: fund hedges/neutralizes the factor (factor-neutral construction).
-- contrarian: fund actively bets AGAINST current consensus / takes the opposite of the prevailing crowded view.
+- neutral: factor named but no directional stance taken.
+- hedge: fund hedges/neutralizes the factor (factor-hedged book), NOT betting against.
+- contrarian: fund actively bets AGAINST current consensus / "the herd".
 
 Rules:
-- Only emit a row if the factor is explicitly named (synonym match). Do NOT infer factor stance from generic market commentary.
-- Take the most recent / dominant directional stance the letter expresses on that factor.
-- Hedge = neutralizing exposure to the factor (factor-hedged book), NOT betting against.
-- Contrarian = explicitly framed as taking the opposite side of consensus or "the herd".
-- If the letter mentions the factor but is non-committal, label "neutral".
+- HARD GATE Q0: only emit a row if the literal synonym appears in the letter AND in evidence_quote.
+- Take the most recent / dominant directional stance.
+- Hedge ≠ contrarian. Hedge = neutralizing exposure. Contrarian = betting against consensus.
+- If the letter is non-committal but the literal synonym appears, label "neutral".
 
-Output ONLY a single JSON array (no markdown, no commentary). Each item:
-  {{"factor": "<code>", "label": "<class>", "evidence_quote": "<<=20 words>>", "confidence": <0..1>}}
+Output ONLY a single JSON array (no markdown fence, no commentary):
+  [{{"factor": "<code>", "label": "<class>", "evidence_quote": "<<=30 words containing the literal synonym>>", "confidence": <0..1>}}]
+
+If no factors are explicitly named, output: []
 
 Letter (period {period}, fund {fund_short}):
 ---
 {letter_text}
 ---
 """
+
+
+def _validate_literal_synonym(factor: str, evidence_quote: str, letter_text: str) -> bool:
+    """Q0 HARD GATE post-parse check: evidence_quote AND letter_text must
+    contain at least one literal synonym for this factor (case-insensitive).
+
+    Drops rows where the LLM interpretively-matched without the synonym
+    actually appearing in either the quote or the letter. This is the
+    Day 7 fix for the Day 6 -0.066 κ result.
+    """
+    syns = FACTOR_SYNONYMS.get(factor, ())
+    if not syns:
+        return False
+    eq = (evidence_quote or "").lower()
+    lt = (letter_text or "").lower()
+    quote_has = any(s in eq for s in syns)
+    letter_has = any(s in lt for s in syns)
+    return quote_has and letter_has
 
 
 def build_prompt(letter: ExtractedLetter) -> str:
@@ -266,14 +304,21 @@ async def dispatch_one_letter(
                 resp = await loop.run_in_executor(executor, _try_dispatch_one, api_key, m, prompt)
                 content = resp.get("choices", [{}])[0].get("message", {}).get("content", "")
                 rows = parse_vendor_response(content)
-                normalized = [r for r in (normalize_row(r) for r in rows) if r]
+                normalized: list[dict[str, Any]] = []
+                for r in rows:
+                    n = normalize_row(r)
+                    if not n:
+                        continue
+                    # Day 7 HARD GATE Q0: post-validate literal synonym presence.
+                    if not _validate_literal_synonym(n["factor"], n.get("evidence_quote", ""), letter.text):
+                        continue
+                    normalized.append(n)
                 result.rows = normalized
                 result.raw_content = content[:4000]  # truncate for storage
                 result.vendor_model = m
-                # OpenRouter returns 'cost' in usage (USD); some routes return 'cost_usd'.
                 usage = resp.get("usage", {})
                 result.cost_usd = float(usage.get("cost", usage.get("cost_usd", 0.0)) or 0.0)
-                result.error = None  # success — clear any prior error
+                result.error = None
                 break
             except Exception as e:  # noqa: BLE001
                 last_err = f"{m}: {type(e).__name__}: {e}"
