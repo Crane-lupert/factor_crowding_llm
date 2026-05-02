@@ -55,6 +55,19 @@ VENDORS = (
     ("sonnet_4_6", "anthropic/claude-sonnet-4.6"),
     ("llama_3_3_70b", "meta-llama/llama-3.3-70b-instruct"),
 )
+
+# Day 8 budget-tiering: Phase 1 cost cap $30 means we can't run Opus on every
+# letter. Per analysis/phase1_budget_plan.md:
+#   Tier-A (cheap, always run): Sonnet 4.6 + Llama 3.3 70B → ~$0.0070/letter
+#   Tier-B (Opus, conditional): only on letters where ≥1 of Tier-A emitted a row
+TIER_A_VENDORS = (
+    ("sonnet_4_6", "anthropic/claude-sonnet-4.6"),
+    ("llama_3_3_70b", "meta-llama/llama-3.3-70b-instruct"),
+)
+TIER_B_VENDORS = (
+    ("opus_4_6", "anthropic/claude-opus-4.6"),
+)
+
 # Fallback chain when a model 404s. Preference order.
 VENDOR_FALLBACKS: dict[str, list[str]] = {
     "opus_4_6": ["anthropic/claude-opus-4.5", "anthropic/claude-opus-4"],
@@ -285,8 +298,16 @@ async def dispatch_one_letter(
     api_key: str,
     executor: ThreadPoolExecutor,
     letter: ExtractedLetter,
+    *,
+    vendors: tuple[tuple[str, str], ...] | None = None,
 ) -> list[VendorCallResult]:
-    """Fan out to 3 vendors in parallel for one letter."""
+    """Fan out to vendors in parallel for one letter.
+
+    `vendors` defaults to the full 3-vendor ensemble (VENDORS). Day 9-10
+    Tier-A dispatch passes `TIER_A_VENDORS`; Tier-B passes `TIER_B_VENDORS`.
+    """
+    if vendors is None:
+        vendors = VENDORS
     prompt = build_prompt(letter)
     lid = _letter_id(letter)
     loop = asyncio.get_running_loop()
@@ -328,7 +349,7 @@ async def dispatch_one_letter(
         result.elapsed_sec = time.monotonic() - t0
         return result
 
-    tasks = [_go(vs, vm) for vs, vm in VENDORS]
+    tasks = [_go(vs, vm) for vs, vm in vendors]
     return await asyncio.gather(*tasks)
 
 

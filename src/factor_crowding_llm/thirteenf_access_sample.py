@@ -232,14 +232,21 @@ def _pretty_print(agg: dict[str, Any]) -> None:
 
 
 def main() -> int:
+    import argparse
     for stream in (sys.stdout, sys.stderr):
         try:
             stream.reconfigure(encoding="utf-8", errors="replace")  # type: ignore[union-attr]
         except (AttributeError, ValueError):
             pass
-    agg = asyncio.run(run(top_n=10))
+    p = argparse.ArgumentParser()
+    p.add_argument("--top-n", type=int, default=10, help="Sub-sample N (Day 4 default 10; Day 8 full 46)")
+    p.add_argument("--all", action="store_true", help="Run on all verified+multi_entity funds (~46)")
+    args = p.parse_args()
+    n = None if args.all else args.top_n
+    # If --all, sample_one runs on every row; else top_n alphabetical.
+    agg = asyncio.run(run(top_n=999 if args.all else args.top_n))
     _pretty_print(agg)
-    update_global(current_task=f"day3_13f_sample_yield_{agg['yield_pct']}")
+    update_global(current_task=f"day8_13f_audit_top{agg['n_funds']}_yield_{agg['yield_pct']}")
     return 0
 
 
