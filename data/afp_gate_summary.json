@@ -1,0 +1,45 @@
+{
+  "built_at": "2026-05-03T08:52:48+0900",
+  "n_firm_exposure_rows": 3332,
+  "n_quarter_ends": 17,
+  "step1_quant": {
+    "6m": {
+      "n": 16,
+      "annualized_sharpe": -0.645720257699679,
+      "mean_return": -0.06027042595167454,
+      "std_return": 0.13200027840926734
+    },
+    "12m": {
+      "n": 16,
+      "annualized_sharpe": -0.5019509278198994,
+      "mean_return": -0.15667543750289292,
+      "std_return": 0.31213297718837624
+    }
+  },
+  "step2_blended": {
+    "6m": {
+      "n": 16,
+      "annualized_sharpe": -0.5690333959405516,
+      "mean_return": -0.0664977073321964,
+      "std_return": 0.16526615177035014
+    },
+    "12m": {
+      "n": 16,
+      "annualized_sharpe": -0.5195650413196469,
+      "mean_return": -0.1447863150869516,
+      "std_return": 0.2786683159421347
+    }
+  },
+  "delta_sharpe": {
+    "6m": {
+      "delta": 0.07668686175912742,
+      "threshold": 0.3,
+      "verdict": "WRITEUP_ONLY_FREEZE_OR_NAN"
+    },
+    "12m": {
+      "delta": -0.017614113499747508,
+      "threshold": 0.3,
+      "verdict": "WRITEUP_ONLY_FREEZE_OR_NAN"
+    }
+  }
+}
