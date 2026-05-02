@@ -1,0 +1,67 @@
+{
+  "built_at": "2026-05-03T08:49:59+0900",
+  "method": "step2_blended_quant_qualitative",
+  "alpha_quant_weight": 0.5,
+  "blended_factors": [
+    {
+      "factor": "mkt",
+      "n_funds": 37,
+      "quant_crowding_score": 105.6129,
+      "quant_normalized": 1.4486624370402612,
+      "qualitative_signal_mean_abs": 0.1127,
+      "qualitative_normalized": 1.2449023307782645,
+      "blended_crowding": 1.3467823839092627,
+      "alpha_quant_weight": 0.5
+    },
+    {
+      "factor": "smb",
+      "n_funds": 37,
+      "quant_crowding_score": 66.5442,
+      "quant_normalized": 0.9127680704051736,
+      "qualitative_signal_mean_abs": 0.0,
+      "qualitative_normalized": 0.0,
+      "blended_crowding": 0.4563840352025868,
+      "alpha_quant_weight": 0.5
+    },
+    {
+      "factor": "hml",
+      "n_funds": 37,
+      "quant_crowding_score": 83.1932,
+      "quant_normalized": 1.141137719513221,
+      "qualitative_signal_mean_abs": 0.1806,
+      "qualitative_normalized": 1.994073216125244,
+      "blended_crowding": 1.5676054678192326,
+      "alpha_quant_weight": 0.5
+    },
+    {
+      "factor": "rmw",
+      "n_funds": 37,
+      "quant_crowding_score": 72.02,
+      "quant_normalized": 0.9878780784888931,
+      "qualitative_signal_mean_abs": 0.0,
+      "qualitative_normalized": 0.0,
+      "blended_crowding": 0.49393903924444654,
+      "alpha_quant_weight": 0.5
+    },
+    {
+      "factor": "cma",
+      "n_funds": 37,
+      "quant_crowding_score": 44.8587,
+      "quant_normalized": 0.6153141677243781,
+      "qualitative_signal_mean_abs": 0.0,
+      "qualitative_normalized": 0.0,
+      "blended_crowding": 0.30765708386218904,
+      "alpha_quant_weight": 0.5
+    },
+    {
+      "factor": "mom",
+      "n_funds": 37,
+      "quant_crowding_score": 65.1934,
+      "quant_normalized": 0.8942395268280727,
+      "qualitative_signal_mean_abs": 0.25,
+      "qualitative_normalized": 2.761024453096492,
+      "blended_crowding": 1.8276319899622822,
+      "alpha_quant_weight": 0.5
+    }
+  ]
+}
