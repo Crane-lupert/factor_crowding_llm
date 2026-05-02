@@ -417,6 +417,203 @@ async def run_factor_regression() -> dict[str, Any]:
     return summary
 
 
+# ----- Day 14: holding-weighted return regression (Patton-Ramadorai approx) -----
+
+def _quarter_period_end(d: date) -> date:
+    """Return the end-of-quarter date for a given date."""
+    q_end_month = ((d.month - 1) // 3 + 1) * 3
+    if q_end_month == 12:
+        return date(d.year, 12, 31)
+    next_q = date(d.year, q_end_month + 1, 1)
+    return next_q - timedelta(days=1)
+
+
+def compute_holding_weighted_returns(
+    holdings_df: pd.DataFrame,
+    cusip_to_ticker: dict[str, str],
+    yf_returns: pd.DataFrame,
+) -> pd.DataFrame:
+    """Per (fund_short, period_of_report), compute holding-weighted return
+    over the SUBSEQUENT quarter (period_of_report → next quarter end).
+
+    Patton-Ramadorai approximation: holdings are reported at quarter-end T;
+    we assume the fund holds those positions through T+1 quarter, then
+    compute weighted return.
+
+    Args:
+        holdings_df: rows from manifest_13f_holdings.jsonl
+            (fund_short, period_of_report, cusip, value_thousands)
+        cusip_to_ticker: cusip → ticker map
+        yf_returns: DataFrame of daily returns (rows=date, cols=ticker)
+
+    Returns:
+        DataFrame with columns:
+            fund_short, period_of_report (T), next_quarter_end (T+1),
+            holding_weighted_return, n_held, n_mapped, mapped_value_share
+    """
+    if holdings_df.empty or yf_returns.empty:
+        return pd.DataFrame()
+
+    # Index returns DataFrame for fast access.
+    yf_returns = yf_returns.copy()
+    yf_returns.index = pd.to_datetime(yf_returns.index).date
+
+    # Drop debt holdings (sshPrnamtType = PRN); we want SH only.
+    h = holdings_df[holdings_df["sshPrnamtType"] == "SH"].copy()
+    h["value_thousands"] = pd.to_numeric(h["value_thousands"], errors="coerce").fillna(0)
+    h["ticker"] = h["cusip"].map(cusip_to_ticker)
+
+    out_rows: list[dict[str, Any]] = []
+    for (fund, q_end_str), sub in h.groupby(["fund_short", "period_of_report"]):
+        try:
+            q_end = date.fromisoformat(q_end_str)
+        except (TypeError, ValueError):
+            continue
+        # Aggregate to per-CUSIP weight (sum value across multiple sub-rows).
+        agg = sub.groupby("ticker", as_index=False)["value_thousands"].sum()
+        total = agg["value_thousands"].sum()
+        if total <= 0:
+            continue
+        # Mapped value (those with non-null ticker AND in yf_returns columns).
+        agg_mapped = agg.dropna(subset=["ticker"]).copy()
+        agg_mapped = agg_mapped[agg_mapped["ticker"].isin(yf_returns.columns)]
+        if agg_mapped.empty:
+            continue
+        agg_mapped["weight"] = agg_mapped["value_thousands"] / total
+        # Determine next-quarter window: q_end+1 day → next q_end.
+        next_q_end = _quarter_period_end(q_end + timedelta(days=1))
+        window_start = q_end + timedelta(days=1)
+        window_end = next_q_end
+        # Slice yf_returns: dates strictly within the window.
+        window = yf_returns.loc[
+            (yf_returns.index >= window_start) & (yf_returns.index <= window_end),
+            agg_mapped["ticker"].tolist(),
+        ]
+        if window.empty:
+            continue
+        # Compound daily returns to a single per-ticker quarterly return.
+        # Quarterly compound = product(1+r) - 1; treat NaN as 0 (no return).
+        ticker_quarterly = (1.0 + window.fillna(0.0)).prod() - 1.0
+        # Holding-weighted: Σ weight × ticker_quarterly_return
+        weights = agg_mapped.set_index("ticker")["weight"]
+        weights = weights.reindex(ticker_quarterly.index).fillna(0.0)
+        hw_return = float((weights * ticker_quarterly).sum())
+        mapped_value_share = float(agg_mapped["value_thousands"].sum() / total)
+        out_rows.append({
+            "fund_short": fund,
+            "period_of_report": q_end_str,
+            "next_quarter_end": str(next_q_end),
+            "holding_weighted_return": hw_return,
+            "n_held": int(len(agg)),
+            "n_mapped": int(len(agg_mapped)),
+            "mapped_value_share": round(mapped_value_share, 4),
+        })
+    return pd.DataFrame(out_rows)
+
+
+async def run_factor_regression_holdings_weighted() -> dict[str, Any]:
+    """Day 14 corrected factor-exposure regression. Per fund:
+    - Build holding-weighted quarterly returns from manifest_13f_holdings +
+      yfinance returns (cached parquet from yfinance_bulk).
+    - Regress on FF5 + Momentum quarterly factor returns.
+    - Persist loadings to manifest_factor_exposure.jsonl (overwriting Day 12 PoC).
+    """
+    agg_h = HoldingsAggregator()
+    holdings_df = agg_h.load_holdings()
+    if holdings_df.empty:
+        return {"error": "no holdings — run thirteenf_parser --all first"}
+
+    # Load CUSIP → ticker map.
+    cusip_map_path = REPO_ROOT / "data" / "cache" / "cusip_ticker_map.json"
+    if not cusip_map_path.exists():
+        return {"error": "cusip_ticker_map.json missing — run cusip_ticker first"}
+    cusip_data = json.loads(cusip_map_path.read_text(encoding="utf-8"))
+    cusip_to_ticker = {c: v["ticker"] for c, v in cusip_data["map"].items() if v.get("ticker")}
+    print(f"CUSIP→ticker map loaded: {len(cusip_to_ticker)} resolved")
+
+    # Load yfinance returns parquet.
+    yf_path = REPO_ROOT / "data" / "cache" / "yfinance_returns.parquet"
+    if not yf_path.exists():
+        return {"error": "yfinance_returns.parquet missing — run yfinance_bulk first"}
+    yf_returns = pd.read_parquet(yf_path)
+    print(f"yfinance returns loaded: {yf_returns.shape}")
+
+    # Compute holding-weighted returns per fund-quarter.
+    print("Computing holding-weighted quarterly returns ...")
+    hw = compute_holding_weighted_returns(holdings_df, cusip_to_ticker, yf_returns)
+    print(f"  Holding-weighted return rows: {len(hw)}")
+    if hw.empty:
+        return {"error": "no holding-weighted returns produced"}
+
+    # Aggregate Ken French to quarterly.
+    loader = KenFrenchLoader()
+    timeout = httpx.Timeout(60.0, connect=15.0, read=120.0)
+    async with httpx.AsyncClient(timeout=timeout, follow_redirects=True) as client:
+        ff5 = await loader.get_ff5_daily(client)
+        mom = await loader.get_momentum_daily(client)
+    ff5_q = aggregate_to_quarterly(ff5, ["Mkt-RF", "SMB", "HML", "RMW", "CMA", "RF"])
+    mom_q = aggregate_to_quarterly(mom, ["Mom"])
+    factors_q = ff5_q.merge(mom_q, on="quarter_end", how="inner")
+    factors_q["next_quarter_end"] = pd.to_datetime(factors_q["quarter_end"]).dt.date.astype(str)
+    print(f"Quarterly factor rows: {len(factors_q)}")
+
+    # Regression per fund.
+    factor_cols = ["Mkt-RF", "SMB", "HML", "RMW", "CMA", "Mom"]
+    code_to_col = {"mkt": "Mkt-RF", "smb": "SMB", "hml": "HML", "rmw": "RMW", "cma": "CMA", "mom": "Mom"}
+    summary = {
+        "started_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+        "method": "holding_weighted_return_quarterly",
+        "n_funds_attempted": 0,
+        "per_fund": [],
+    }
+    # Clear prior loadings (Day 12 PoC was flow-biased).
+    fe_path = manifest_path("factor_exposure", jsonl=True)
+    if fe_path.exists():
+        fe_path.unlink()
+
+    for fund, fund_df in hw.groupby("fund_short"):
+        summary["n_funds_attempted"] += 1
+        fund_df = fund_df.copy()
+        merged = fund_df.merge(factors_q, on="next_quarter_end", how="inner")
+        if len(merged) < 6:
+            summary["per_fund"].append({
+                "fund_short": fund, "n_quarters": int(len(merged)),
+                "skipped": True, "reason": "<6 merged quarters",
+            })
+            continue
+        # Excess return = HW return − RF.
+        y = (merged["holding_weighted_return"] - merged["RF"]).values
+        X = merged[[code_to_col[c] for c in ("mkt", "smb", "hml", "rmw", "cma", "mom")]].values
+        X_full = np.column_stack([np.ones(len(merged)), X])
+        try:
+            beta, _, _, _ = np.linalg.lstsq(X_full, y, rcond=None)
+        except np.linalg.LinAlgError:
+            summary["per_fund"].append({"fund_short": fund, "skipped": True, "reason": "lstsq error"})
+            continue
+        y_hat = X_full @ beta
+        ss_res = float(((y - y_hat) ** 2).sum())
+        ss_tot = float(((y - y.mean()) ** 2).sum())
+        r2 = 1.0 - ss_res / ss_tot if ss_tot > 0 else float("nan")
+        loadings = {
+            "fund_short": fund,
+            "method": "holding_weighted_return",
+            "n_quarters": int(len(merged)),
+            "r2": float(r2),
+            "alpha_quarterly": float(beta[0]),
+            "mkt": float(beta[1]), "smb": float(beta[2]), "hml": float(beta[3]),
+            "rmw": float(beta[4]), "cma": float(beta[5]), "mom": float(beta[6]),
+            "avg_mapped_value_share": round(float(merged["mapped_value_share"].mean()), 4),
+            "q_min": str(merged["next_quarter_end"].min()),
+            "q_max": str(merged["next_quarter_end"].max()),
+        }
+        append_jsonl(manifest_path("factor_exposure", jsonl=True), loadings)
+        summary["per_fund"].append(loadings)
+    summary["finished_at"] = time.strftime("%Y-%m-%dT%H:%M:%S%z")
+    snapshot = REPO_ROOT / "data" / "factor_exposure_summary_holdings_weighted.json"
+    snapshot.write_text(json.dumps(summary, indent=2, ensure_ascii=False, default=str), encoding="utf-8")
+    return summary
+
+
 # ----- Skeleton-check entrypoint -----
 
 async def skeleton_check() -> dict[str, Any]:
@@ -477,8 +674,26 @@ def main() -> int:
     p = argparse.ArgumentParser()
     p.add_argument("--skeleton-check", action="store_true", help="Day 5 readiness check")
     p.add_argument("--regress", action="store_true", help="Day 12 PoC: per-fund pct-change regression on FF5+Mom")
+    p.add_argument("--regress-hw", action="store_true", help="Day 14: holding-weighted return regression (Patton-Ramadorai approx)")
     args = p.parse_args()
     import asyncio
+    if args.regress_hw:
+        out = asyncio.run(run_factor_regression_holdings_weighted())
+        if "error" in out:
+            print("ABORT:", out["error"])
+            return 4
+        print(f"\n=== HOLDING-WEIGHTED Factor exposure regression ({out['n_funds_attempted']} funds attempted) ===")
+        passed = [r for r in out["per_fund"] if not r.get("skipped")]
+        skipped = [r for r in out["per_fund"] if r.get("skipped")]
+        print(f"Passed: {len(passed)}, Skipped: {len(skipped)}")
+        for r in passed:
+            print(f"  {r['fund_short']:18s} q={r['n_quarters']:3d} R²={r['r2']:+.3f}  "
+                  f"share_mapped={r['avg_mapped_value_share']:.2f}  "
+                  f"β: mkt={r.get('mkt',0):+.2f} smb={r.get('smb',0):+.2f} "
+                  f"hml={r.get('hml',0):+.2f} mom={r.get('mom',0):+.2f}")
+        for r in skipped:
+            print(f"  [SKIP] {r['fund_short']}: {r.get('reason')}")
+        return 0
     if args.regress:
         out = asyncio.run(run_factor_regression())
         if "error" in out:
