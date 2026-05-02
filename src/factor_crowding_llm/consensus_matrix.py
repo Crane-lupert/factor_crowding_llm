@@ -248,14 +248,138 @@ def build_nm_matrix(entries: list[FactorConsensusEntry]) -> dict[str, Any]:
     }
 
 
+def temporal_consistency_pearson(entries: list[FactorConsensusEntry]) -> dict[str, Any]:
+    """Day 14 mid-checkpoint metric: temporal Pearson ρ on consecutive-quarter
+    consensus per (fund, factor) pair.
+
+    For each (fund, factor), build a time-series of numeric_score by quarter.
+    Compute Pearson ρ between (numeric_score[t-1], numeric_score[t]) lag-1.
+    Aggregate across all (fund, factor) pairs with ≥ 3 consecutive quarters.
+
+    Per CLAUDE.md §3.1 Day 14: target ρ ≥ 0.3 (the LLM signal is at least
+    weakly persistent quarter-to-quarter, NOT pure noise).
+    """
+    import statistics
+    by_pair: dict[tuple[str, str], list[tuple[str, float]]] = defaultdict(list)
+    for e in entries:
+        by_pair[(e.fund_short, e.factor)].append((e.quarter, e.numeric_score))
+
+    # Build (x, y) pairs: x = score[t-1], y = score[t]
+    xs: list[float] = []
+    ys: list[float] = []
+    pair_count = 0
+    for (fund, factor), series in by_pair.items():
+        # Sort chronologically (quarter strings are ISO-ordered like "2024-Q3").
+        series_sorted = sorted([(q, s) for q, s in series if q != "unknown"])
+        if len(series_sorted) < 2:
+            continue
+        for i in range(1, len(series_sorted)):
+            xs.append(series_sorted[i - 1][1])
+            ys.append(series_sorted[i][1])
+        pair_count += 1
+
+    if len(xs) < 3:
+        return {"pearson_rho": float("nan"), "n_observations": len(xs), "n_pairs": pair_count}
+
+    try:
+        rho = statistics.correlation(xs, ys)
+    except (statistics.StatisticsError, ZeroDivisionError):
+        rho = float("nan")
+    return {
+        "pearson_rho": round(rho, 4) if not (rho != rho) else None,
+        "n_observations": len(xs),
+        "n_pairs": pair_count,
+        "x_var": round(statistics.pvariance(xs), 6) if len(xs) > 1 else 0.0,
+        "y_var": round(statistics.pvariance(ys), 6) if len(ys) > 1 else 0.0,
+    }
+
+
+def cross_fund_consensus_pearson(entries: list[FactorConsensusEntry]) -> dict[str, Any]:
+    """Day 14 mid-checkpoint metric: cross-fund Pearson ρ for the same (factor, quarter).
+
+    For each quarter × factor, look at numeric_score across funds. Pairs of funds
+    in the same quarter should correlate if there's a genuine common factor signal.
+
+    This is a within-quarter, across-funds correlation — measures "do funds agree
+    on this factor's stance at this point in time?"
+    """
+    import statistics
+    # Group by (factor, quarter) → fund → score
+    by_fq: dict[tuple[str, str], dict[str, float]] = defaultdict(dict)
+    for e in entries:
+        if e.quarter == "unknown":
+            continue
+        by_fq[(e.factor, e.quarter)][e.fund_short] = e.numeric_score
+
+    # Find fund pairs and collect per-pair (score_a, score_b) when both report
+    # in the same (factor, quarter).
+    pair_scores: dict[tuple[str, str], list[tuple[float, float]]] = defaultdict(list)
+    for (factor, quarter), fund_scores in by_fq.items():
+        funds = sorted(fund_scores.keys())
+        for i in range(len(funds)):
+            for j in range(i + 1, len(funds)):
+                pair_scores[(funds[i], funds[j])].append(
+                    (fund_scores[funds[i]], fund_scores[funds[j]])
+                )
+
+    fund_pair_correlations: dict[str, dict[str, Any]] = {}
+    all_xs: list[float] = []
+    all_ys: list[float] = []
+    for pair, vals in pair_scores.items():
+        if len(vals) < 3:
+            continue
+        xs, ys = zip(*vals)
+        all_xs.extend(xs)
+        all_ys.extend(ys)
+        try:
+            rho = statistics.correlation(xs, ys)
+        except (statistics.StatisticsError, ZeroDivisionError):
+            rho = float("nan")
+        fund_pair_correlations[f"{pair[0]}__{pair[1]}"] = {
+            "n": len(vals),
+            "pearson_rho": round(rho, 4) if not (rho != rho) else None,
+        }
+
+    if len(all_xs) >= 3:
+        try:
+            agg_rho = statistics.correlation(all_xs, all_ys)
+        except (statistics.StatisticsError, ZeroDivisionError):
+            agg_rho = float("nan")
+    else:
+        agg_rho = float("nan")
+    return {
+        "fund_pair_correlations": fund_pair_correlations,
+        "aggregate_pearson_rho": round(agg_rho, 4) if not (agg_rho != agg_rho) else None,
+        "n_observations": len(all_xs),
+    }
+
+
 def build() -> dict[str, Any]:
     entries = build_consensus_entries()
     matrix = build_nm_matrix(entries)
+    temporal = temporal_consistency_pearson(entries)
+    cross_fund = cross_fund_consensus_pearson(entries)
     snapshot = {
         "built_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
         "n_entries": len(entries),
         "matrix": matrix,
         "entries": [e.to_dict() for e in entries],
+        "temporal_consistency_pearson": temporal,
+        "cross_fund_consensus_pearson": cross_fund,
+        "day14_mid_checkpoint_targets": {
+            "temporal_pearson_threshold": 0.3,
+            "temporal_pearson_pass": (
+                temporal.get("pearson_rho") is not None
+                and isinstance(temporal["pearson_rho"], (int, float))
+                and temporal["pearson_rho"] >= 0.3
+            ),
+            "cross_fund_pearson_threshold": 0.3,
+            "cross_fund_pearson_pass": (
+                cross_fund.get("aggregate_pearson_rho") is not None
+                and isinstance(cross_fund["aggregate_pearson_rho"], (int, float))
+                and cross_fund["aggregate_pearson_rho"] >= 0.3
+            ),
+        },
     }
     atomic_write_json(manifest_path("consensus_matrix"), snapshot)
     return snapshot
@@ -275,6 +399,18 @@ def main() -> int:
     matrix = snap["matrix"]
     print(f"Quarters covered: {matrix['n_quarters']}")
     print(f"Funds: {matrix['all_funds']}")
+    print(f"\n=== Day 14 mid-checkpoint metrics ===")
+    t = snap["temporal_consistency_pearson"]
+    print(f"Temporal consistency Pearson ρ (consecutive-quarter, per fund×factor):")
+    print(f"  ρ = {t.get('pearson_rho')} | n_obs = {t['n_observations']} | n_pairs = {t['n_pairs']}")
+    cf = snap["cross_fund_consensus_pearson"]
+    print(f"Cross-fund consensus Pearson ρ (within-quarter, fund-pair):")
+    print(f"  agg ρ = {cf.get('aggregate_pearson_rho')} | n_obs = {cf['n_observations']}")
+    for pair, d in cf["fund_pair_correlations"].items():
+        print(f"    {pair}: ρ={d['pearson_rho']} n={d['n']}")
+    targets = snap["day14_mid_checkpoint_targets"]
+    print(f"\nTargets (≥0.3): temporal {'PASS' if targets['temporal_pearson_pass'] else 'FAIL/NaN'}, "
+          f"cross-fund {'PASS' if targets['cross_fund_pearson_pass'] else 'FAIL/NaN'}")
     if args.show:
         for q, qd in sorted(matrix["by_quarter"].items()):
             print(f"\n--- {q} (stratum={qd.get('stratum','?')}) ---")
