@@ -1,0 +1,322 @@
+"""Factor exposure compute skeleton — Day 5-6 deliverable.
+
+Per AFP baseline spec §1.2 + CLAUDE.md §1:
+- Per (fund, quarter), regress fund's holding-weighted return on factor returns
+  (FF5+momentum+quality+low-vol+BAB) over a 90-day pre-quarter-end window.
+- Holdings: data/manifest_13f_holdings.jsonl (CUSIP × value × sshPrnamt per
+  fund × quarter).
+- Factor returns: Ken French data library (FF5+momentum) + AQR-published
+  BAB / QMJ.
+- Yfinance daily price for CUSIP→ticker→return mapping.
+- Output: data/manifest_factor_exposure.jsonl (per fund × quarter × factor loading).
+
+Day 5 scope: SKELETON only. Concrete regression run is Day 11-13 (Phase 1)
+once full holdings + factor returns are downloaded.
+
+This module provides:
+- KenFrenchLoader: caches FF5 + momentum CSV ZIPs from Ken French data lib.
+- AQRFactorLoader: caches BAB + QMJ daily returns from AQR-published files.
+- HoldingsAggregator: rolls holdings × yfinance daily prices to a fund-quarter
+  return time-series (Patton-Ramadorai approximation; see AFP spec §6.1).
+- FactorExposureRegressor: OLS per (fund, quarter) on the factor matrix.
+- compute_all(): orchestrator (Day 11-13 entrypoint).
+
+Run:
+    python -m factor_crowding_llm.factor_exposure --skeleton-check
+"""
+
+from __future__ import annotations
+
+import argparse
+import io
+import json
+import sys
+import time
+import zipfile
+from dataclasses import dataclass, field
+from datetime import date, datetime, timedelta
+from pathlib import Path
+from typing import Any
+
+import httpx
+import numpy as np
+import pandas as pd
+
+from .manifest import REPO_ROOT, append_jsonl, manifest_path, read_jsonl
+
+
+CACHE_FACTOR_ROOT = REPO_ROOT / "data" / "cache" / "factor_returns"
+KEN_FRENCH_BASE = "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp"
+AQR_FACTORS_BASE = "https://www.aqr.com/-/media/AQR/Documents/Insights/Data-Sets"
+
+# Per AFP spec §1.2, the 8-factor model:
+#   mkt = Mkt-RF (FF)
+#   smb, hml = FF5 (or FF3 for older spec)
+#   rmw = Robust-Minus-Weak profitability (FF5)
+#   cma = Conservative-Minus-Aggressive investment (FF5)
+#   mom = Momentum (Carhart, French CSV)
+#   qmj = Quality-Minus-Junk (Asness-Frazzini-Pedersen 2013, AQR data lib)
+#   bab = Betting-Against-Beta (Frazzini-Pedersen 2014, AQR data lib)
+#
+# RF (risk-free) is the FF risk-free monthly/daily rate, used to convert
+# holding returns to excess returns.
+
+X1_FACTORS = ("mkt", "smb", "hml", "rmw", "cma", "mom", "qmj", "bab")
+
+
+# ----- Ken French data loader -----
+
+KEN_FRENCH_ZIPS = {
+    # Factor file stem -> (zip URL slug, expected CSV column names)
+    "ff5_daily": "F-F_Research_Data_5_Factors_2x3_daily_CSV",
+    "mom_daily": "F-F_Momentum_Factor_daily_CSV",
+}
+
+
+@dataclass
+class KenFrenchLoader:
+    """Cache + parse Ken French daily factor CSVs.
+
+    The Ken French data library publishes ZIP files; we cache them under
+    data/cache/factor_returns/ken_french/. Parse on demand.
+    """
+    cache_root: Path = field(default_factory=lambda: CACHE_FACTOR_ROOT / "ken_french")
+    user_agent: str = "factor_crowding_llm/1.0 (contact: fawkes4700@gmail.com)"
+
+    def __post_init__(self) -> None:
+        self.cache_root.mkdir(parents=True, exist_ok=True)
+
+    def _zip_path(self, key: str) -> Path:
+        return self.cache_root / f"{key}.zip"
+
+    async def fetch_zip(self, client: httpx.AsyncClient, key: str) -> bytes:
+        cache = self._zip_path(key)
+        if cache.exists():
+            return cache.read_bytes()
+        slug = KEN_FRENCH_ZIPS[key]
+        url = f"{KEN_FRENCH_BASE}/{slug}.zip"
+        r = await client.get(url, headers={"User-Agent": self.user_agent})
+        r.raise_for_status()
+        cache.write_bytes(r.content)
+        return r.content
+
+    @staticmethod
+    def _parse_csv_bytes(blob: bytes) -> pd.DataFrame:
+        """Ken French CSVs have a header preamble + data + trailer; we look
+        for a row starting with a 6-8-digit YYYYMMDD date."""
+        text = blob.decode("latin-1")  # KF files use latin-1 historically
+        lines = text.splitlines()
+        # Find first data line.
+        start = 0
+        for i, ln in enumerate(lines):
+            stripped = ln.strip().split(",")[0].strip()
+            if stripped.isdigit() and len(stripped) in (6, 8):
+                start = i
+                break
+        # Also stop at first blank line after data starts.
+        end = len(lines)
+        for j in range(start + 1, len(lines)):
+            if not lines[j].strip():
+                end = j
+                break
+        # Header is the line just before `start` if not already isolated.
+        # Use start-1 as header.
+        header_line = lines[start - 1] if start > 0 else lines[0]
+        data_lines = [header_line] + lines[start:end]
+        df = pd.read_csv(io.StringIO("\n".join(data_lines)))
+        # First col is date (YYYYMMDD or YYYYMM).
+        date_col = df.columns[0]
+        df.rename(columns={date_col: "date"}, inplace=True)
+        df["date"] = df["date"].astype(str).str.strip()
+        df = df[df["date"].str.match(r"^\d{6,8}$", na=False)]
+        # Parse date.
+        def _parse(s: str) -> date | None:
+            if len(s) == 8:
+                return date(int(s[:4]), int(s[4:6]), int(s[6:8]))
+            if len(s) == 6:
+                return date(int(s[:4]), int(s[4:6]), 1)
+            return None
+        df["date"] = df["date"].map(_parse)
+        df = df.dropna(subset=["date"]).reset_index(drop=True)
+        # KF returns are in *percent*; divide by 100.
+        for c in df.columns:
+            if c == "date":
+                continue
+            df[c] = pd.to_numeric(df[c], errors="coerce") / 100.0
+        return df
+
+    async def get_ff5_daily(self, client: httpx.AsyncClient) -> pd.DataFrame:
+        blob = await self.fetch_zip(client, "ff5_daily")
+        with zipfile.ZipFile(io.BytesIO(blob)) as z:
+            csv_name = next(n for n in z.namelist() if n.lower().endswith(".csv"))
+            return self._parse_csv_bytes(z.read(csv_name))
+
+    async def get_momentum_daily(self, client: httpx.AsyncClient) -> pd.DataFrame:
+        blob = await self.fetch_zip(client, "mom_daily")
+        with zipfile.ZipFile(io.BytesIO(blob)) as z:
+            csv_name = next(n for n in z.namelist() if n.lower().endswith(".csv"))
+            return self._parse_csv_bytes(z.read(csv_name))
+
+
+# ----- AQR factor loader (BAB + QMJ) -----
+
+# AQR-published daily/monthly factor files. URL patterns vary; the public
+# data-sets index is at https://www.aqr.com/Insights/Datasets and links to
+# specific Excel/CSV files. For Day 5 skeleton we just stub the loader and
+# point Day 11-13 at the canonical files. Manual download fallback OK.
+@dataclass
+class AQRFactorLoader:
+    cache_root: Path = field(default_factory=lambda: CACHE_FACTOR_ROOT / "aqr")
+
+    def __post_init__(self) -> None:
+        self.cache_root.mkdir(parents=True, exist_ok=True)
+
+    def is_available(self) -> bool:
+        """Day 11-13 entry: returns True iff BAB + QMJ daily files have been
+        manually placed in cache_root. Day 5 stub returns False, signaling
+        callers to skip BAB+QMJ in the regression matrix until data is
+        downloaded."""
+        return (self.cache_root / "bab_daily.csv").exists() and (self.cache_root / "qmj_daily.csv").exists()
+
+
+# ----- Holdings aggregator (Patton-Ramadorai approximation) -----
+
+@dataclass
+class HoldingsAggregator:
+    """Aggregate per-fund 13F holdings to a quarter-end portfolio snapshot.
+
+    Day 5 skeleton: load manifest_13f_holdings.jsonl and group by
+    (fund_short, period_of_report). For each group, compute total portfolio
+    value and per-CUSIP weight. Day 11-13 extends with yfinance return join.
+    """
+
+    def load_holdings(self) -> pd.DataFrame:
+        rows = list(read_jsonl(manifest_path("13f_holdings", jsonl=True)))
+        if not rows:
+            return pd.DataFrame()
+        df = pd.DataFrame(rows)
+        # Filter to share-class holdings (drop principal-amount debt).
+        df = df[df["sshPrnamtType"] == "SH"].copy()
+        # Numeric coercion.
+        df["value_thousands"] = pd.to_numeric(df["value_thousands"], errors="coerce").fillna(0)
+        df["sshPrnamt"] = pd.to_numeric(df["sshPrnamt"], errors="coerce").fillna(0)
+        return df
+
+    def per_fund_quarter_weights(self) -> pd.DataFrame:
+        """Returns DataFrame: (fund_short, period_of_report, cusip, weight, value_thousands)."""
+        df = self.load_holdings()
+        if df.empty:
+            return df
+        grp = df.groupby(["fund_short", "period_of_report", "cusip"], as_index=False)[
+            ["value_thousands", "sshPrnamt"]
+        ].sum()
+        # Sum to a fund-quarter total.
+        tot = grp.groupby(["fund_short", "period_of_report"])["value_thousands"].transform("sum")
+        grp["weight"] = grp["value_thousands"] / tot.where(tot > 0, np.nan)
+        return grp
+
+
+# ----- Factor exposure regressor (skeleton) -----
+
+@dataclass
+class FactorExposureRegressor:
+    """OLS per (fund, quarter) of holding-weighted return on factor returns.
+
+    Day 5 skeleton: structure only. Day 11-13 fills in the regression run
+    once yfinance returns + factor returns are downloaded.
+    """
+
+    factors: tuple[str, ...] = X1_FACTORS
+
+    def run_regression(
+        self,
+        fund_returns: pd.Series,
+        factor_returns: pd.DataFrame,
+    ) -> dict[str, float]:
+        """Single-fund single-quarter regression. Returns {factor: loading}.
+
+        Uses np.linalg.lstsq for OLS; for rigor checks (HAC, cluster
+        bootstrap) use rigor_pass.py wrappers Day 19-20."""
+        common = fund_returns.index.intersection(factor_returns.index)
+        if len(common) < 20:  # need at least 20 daily obs
+            return {f: float("nan") for f in self.factors}
+        y = fund_returns.loc[common].values
+        X = factor_returns.loc[common, list(self.factors)].values
+        # Add constant column (alpha intercept).
+        X_full = np.column_stack([np.ones(len(common)), X])
+        try:
+            beta, _, _, _ = np.linalg.lstsq(X_full, y, rcond=None)
+        except np.linalg.LinAlgError:
+            return {f: float("nan") for f in self.factors}
+        return {f: float(beta[i + 1]) for i, f in enumerate(self.factors)}
+
+
+# ----- Skeleton-check entrypoint -----
+
+async def skeleton_check() -> dict[str, Any]:
+    """Day 5 skeleton-readiness check: do we have holdings, can KF download, etc."""
+    out = {"started_at": time.strftime("%Y-%m-%dT%H:%M:%S%z")}
+
+    # 1) Check holdings manifest.
+    agg = HoldingsAggregator()
+    df = agg.load_holdings()
+    out["holdings_rows"] = len(df)
+    out["holdings_funds"] = sorted(df["fund_short"].unique().tolist()) if not df.empty else []
+    out["holdings_quarters"] = sorted(df["period_of_report"].unique().tolist()) if not df.empty else []
+
+    # 2) Check Ken French download path.
+    loader = KenFrenchLoader()
+    timeout = httpx.Timeout(60.0, connect=15.0, read=120.0)
+    try:
+        async with httpx.AsyncClient(timeout=timeout, follow_redirects=True) as client:
+            ff5 = await loader.get_ff5_daily(client)
+            out["ff5_rows"] = len(ff5)
+            out["ff5_columns"] = ff5.columns.tolist()
+            out["ff5_date_min"] = str(ff5["date"].min())
+            out["ff5_date_max"] = str(ff5["date"].max())
+            mom = await loader.get_momentum_daily(client)
+            out["mom_rows"] = len(mom)
+            out["mom_columns"] = mom.columns.tolist()
+            out["ff5_load_status"] = "OK"
+    except Exception as e:  # noqa: BLE001
+        out["ff5_load_status"] = f"FAIL: {type(e).__name__}: {e}"
+
+    # 3) AQR (BAB + QMJ) availability stub.
+    aqr = AQRFactorLoader()
+    out["aqr_bab_qmj_available"] = aqr.is_available()
+    out["aqr_note"] = (
+        "AQR BAB + QMJ daily files require manual download from "
+        "https://www.aqr.com/Insights/Datasets ; place under data/cache/factor_returns/aqr/."
+        if not aqr.is_available()
+        else "AQR cache populated."
+    )
+
+    # 4) Per-fund-quarter weight aggregation sanity check.
+    try:
+        weights = agg.per_fund_quarter_weights()
+        out["fund_quarter_groups"] = int(weights[["fund_short", "period_of_report"]].drop_duplicates().shape[0]) if not weights.empty else 0
+    except Exception as e:  # noqa: BLE001
+        out["fund_quarter_groups_status"] = f"FAIL: {e}"
+
+    out["finished_at"] = time.strftime("%Y-%m-%dT%H:%M:%S%z")
+    return out
+
+
+def main() -> int:
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")  # type: ignore[union-attr]
+        except (AttributeError, ValueError):
+            pass
+    p = argparse.ArgumentParser()
+    p.add_argument("--skeleton-check", action="store_true", help="Day 5 readiness check")
+    args = p.parse_args()
+    if args.skeleton_check or True:  # default to skeleton-check Day 5
+        import asyncio
+        out = asyncio.run(skeleton_check())
+        print(json.dumps(out, indent=2, ensure_ascii=False, default=str))
+        return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
