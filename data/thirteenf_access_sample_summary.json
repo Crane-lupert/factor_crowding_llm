@@ -1,20 +1,117 @@
 {
-  "started_at": "2026-05-03T00:11:41+0900",
+  "started_at": "2026-05-03T04:49:11+0900",
   "n_funds": 10,
   "fund_summaries": [
     {
       "fund_short": "capstone",
-      "primary_cik": "0001580101",
-      "filer_name": "Capstone Investment Advisors (Netherlands), B.V.",
-      "n_13f_total": 3,
-      "n_13f_5y": 0,
+      "primary_cik": "0001426196",
+      "filer_name": "CAPSTONE INVESTMENT ADVISORS, LLC",
+      "n_13f_total": 84,
+      "n_13f_5y": 21,
       "expected_5y_quarters": 20,
-      "period_of_report_min": "",
-      "period_of_report_max": "",
-      "publish_lag_days": [],
-      "publish_lag_distribution": {},
+      "period_of_report_min": "2021-06-30",
+      "period_of_report_max": "2025-12-31",
+      "publish_lag_days": [
+        48,
+        45,
+        45,
+        45,
+        45,
+        45,
+        45,
+        31,
+        43,
+        44,
+        41,
+        39,
+        41,
+        41,
+        46,
+        43,
+        226,
+        226,
+        42,
+        46,
+        47
+      ],
+      "publish_lag_distribution": {
+        "45-50d": 10,
+        "30-45d": 9,
+        ">=60d": 2
+      },
       "error": null,
-      "fetched_at": "2026-05-03T00:11:40+0900"
+      "fetched_at": "2026-05-03T04:49:10+0900"
+    },
+    {
+      "fund_short": "caxton",
+      "primary_cik": "0000872573",
+      "filer_name": "CAXTON ASSOCIATES LP",
+      "n_13f_total": 137,
+      "n_13f_5y": 15,
+      "expected_5y_quarters": 20,
+      "period_of_report_min": "2021-06-30",
+      "period_of_report_max": "2024-12-31",
+      "publish_lag_days": [
+        45,
+        45,
+        45,
+        45,
+        45,
+        45,
+        46,
+        45,
+        45,
+        45,
+        46,
+        46,
+        45,
+        46,
+        47
+      ],
+      "publish_lag_distribution": {
+        "45-50d": 15
+      },
+      "error": null,
+      "fetched_at": "2026-05-03T04:49:11+0900"
+    },
+    {
+      "fund_short": "coatue",
+      "primary_cik": "0001135730",
+      "filer_name": "COATUE MANAGEMENT LLC",
+      "n_13f_total": 96,
+      "n_13f_5y": 20,
+      "expected_5y_quarters": 20,
+      "period_of_report_min": "2021-06-30",
+      "period_of_report_max": "2025-12-31",
+      "publish_lag_days": [
+        48,
+        45,
+        45,
+        45,
+        45,
+        45,
+        45,
+        45,
+        45,
+        45,
+        45,
+        45,
+        45,
+        45,
+        46,
+        46,
+        45,
+        43,
+        135,
+        44
+      ],
+      "publish_lag_distribution": {
+        "45-50d": 17,
+        "30-45d": 2,
+        ">=60d": 1
+      },
+      "error": null,
+      "fetched_at": "2026-05-03T04:49:11+0900"
     },
     {
       "fund_short": "anchorage",
@@ -39,35 +136,7 @@
         "45-50d": 8
       },
       "error": null,
-      "fetched_at": "2026-05-03T00:11:40+0900"
-    },
-    {
-      "fund_short": "balyasny",
-      "primary_cik": "0001467423",
-      "filer_name": "BALYASNY DEDICATED INVESTOR OFFSHORE FUND, LTD.",
-      "n_13f_total": 0,
-      "n_13f_5y": 0,
-      "expected_5y_quarters": 20,
-      "period_of_report_min": "",
-      "period_of_report_max": "",
-      "publish_lag_days": [],
-      "publish_lag_distribution": {},
-      "error": null,
-      "fetched_at": "2026-05-03T00:11:40+0900"
-    },
-    {
-      "fund_short": "brevan_systematic",
-      "primary_cik": "0001547398",
-      "filer_name": "DG Systematic Trading Fund Ltd",
-      "n_13f_total": 0,
-      "n_13f_5y": 0,
-      "expected_5y_quarters": 20,
-      "period_of_report_min": "",
-      "period_of_report_max": "",
-      "publish_lag_days": [],
-      "publish_lag_distribution": {},
-      "error": null,
-      "fetched_at": "2026-05-03T00:11:40+0900"
+      "fetched_at": "2026-05-03T04:49:11+0900"
     },
     {
       "fund_short": "aqr",
@@ -103,35 +172,7 @@
         "45-50d": 19
       },
       "error": null,
-      "fetched_at": "2026-05-03T00:11:40+0900"
-    },
-    {
-      "fund_short": "aspect_capital",
-      "primary_cik": "0001393234",
-      "filer_name": "Aspect Capital LTD",
-      "n_13f_total": 5,
-      "n_13f_5y": 0,
-      "expected_5y_quarters": 20,
-      "period_of_report_min": "",
-      "period_of_report_max": "",
-      "publish_lag_days": [],
-      "publish_lag_distribution": {},
-      "error": null,
-      "fetched_at": "2026-05-03T00:11:40+0900"
-    },
-    {
-      "fund_short": "brevan_howard",
-      "primary_cik": "0001415453",
-      "filer_name": "Brevan Howard Asset Management LLP",
-      "n_13f_total": 36,
-      "n_13f_5y": 0,
-      "expected_5y_quarters": 20,
-      "period_of_report_min": "",
-      "period_of_report_max": "",
-      "publish_lag_days": [],
-      "publish_lag_distribution": {},
-      "error": null,
-      "fetched_at": "2026-05-03T00:11:40+0900"
+      "fetched_at": "2026-05-03T04:49:11+0900"
     },
     {
       "fund_short": "bridgewater",
@@ -168,7 +209,7 @@
         "45-50d": 3
       },
       "error": null,
-      "fetched_at": "2026-05-03T00:11:40+0900"
+      "fetched_at": "2026-05-03T04:49:11+0900"
     },
     {
       "fund_short": "capula",
@@ -205,7 +246,82 @@
         "45-50d": 8
       },
       "error": null,
-      "fetched_at": "2026-05-03T00:11:40+0900"
+      "fetched_at": "2026-05-03T04:49:11+0900"
+    },
+    {
+      "fund_short": "citadel",
+      "primary_cik": "0001423053",
+      "filer_name": "CITADEL ADVISORS LLC",
+      "n_13f_total": 63,
+      "n_13f_5y": 20,
+      "expected_5y_quarters": 20,
+      "period_of_report_min": "2021-06-30",
+      "period_of_report_max": "2025-12-31",
+      "publish_lag_days": [
+        48,
+        45,
+        45,
+        45,
+        45,
+        45,
+        45,
+        45,
+        45,
+        45,
+        45,
+        45,
+        45,
+        45,
+        46,
+        46,
+        162,
+        45,
+        46,
+        47
+      ],
+      "publish_lag_distribution": {
+        "45-50d": 19,
+        ">=60d": 1
+      },
+      "error": null,
+      "fetched_at": "2026-05-03T04:49:11+0900"
+    },
+    {
+      "fund_short": "cubist_systematic",
+      "primary_cik": "0001603465",
+      "filer_name": "Cubist Systematic Strategies, LLC",
+      "n_13f_total": 47,
+      "n_13f_5y": 19,
+      "expected_5y_quarters": 20,
+      "period_of_report_min": "2021-06-30",
+      "period_of_report_max": "2025-09-30",
+      "publish_lag_days": [
+        45,
+        45,
+        45,
+        45,
+        45,
+        78,
+        45,
+        45,
+        45,
+        45,
+        45,
+        45,
+        45,
+        45,
+        46,
+        46,
+        45,
+        46,
+        47
+      ],
+      "publish_lag_distribution": {
+        "45-50d": 18,
+        ">=60d": 1
+      },
+      "error": null,
+      "fetched_at": "2026-05-03T04:49:11+0900"
     },
     {
       "fund_short": "acadian",
@@ -243,17 +359,18 @@
         "45-50d": 2
       },
       "error": null,
-      "fetched_at": "2026-05-03T00:11:40+0900"
+      "fetched_at": "2026-05-03T04:49:11+0900"
     }
   ],
   "expected_per_fund_5y_quarters": 20,
-  "total_filings_fetched": 84,
+  "total_filings_fetched": 179,
   "total_filings_expected": 200,
-  "yield_pct": 42.0,
+  "yield_pct": 89.5,
   "publish_lag_distribution_aggregate": {
-    "30-45d": 43,
-    "45-50d": 40,
-    "50-60d": 1
+    "30-45d": 54,
+    "45-50d": 119,
+    "50-60d": 1,
+    ">=60d": 5
   },
   "errors": 0
 }

@@ -3,7 +3,7 @@ aqr,AQR Capital Management,systematic_factor,A,1,0001167557,AQR CAPITAL MANAGEME
 bridgewater,Bridgewater Associates,macro_systematic,A,1,0001350694,"Bridgewater Associates, LP",verified,0
 two_sigma,Two Sigma Investments,systematic_quant,A,1,0001179392,"TWO SIGMA INVESTMENTS, LP",verified,0
 renaissance,Renaissance Technologies,systematic_quant,C,2,0001037389,RENAISSANCE TECHNOLOGIES LLC,verified,0
-de_shaw,D. E. Shaw & Co,multi_strat_quant,C,2,0001009268,"D. E. SHAW &amp; CO, L.P.",verified,1
+de_shaw,D. E. Shaw & Co,multi_strat_quant,C,2,0001009207,"D. E. Shaw &amp; Co., Inc.",verified,1
 citadel,Citadel Advisors,multi_strat,B,1,0001423053,CITADEL ADVISORS LLC,verified,0
 millennium,Millennium Management,multi_strat,C,2,0001273087,MILLENNIUM MANAGEMENT LLC,verified,0
 point72,Point72 Asset Management,multi_strat_discretionary,B,2,0001603466,"Point72 Asset Management, L.P.",verified,0
@@ -13,13 +13,13 @@ marshall_wace,Marshall Wace,systematic_quant,B,2,0001519964,MARSHALL WACE ASIA L
 pdt_partners,PDT Partners,systematic_quant,C,3,0001564702,"PDT Partners, LLC",verified,0
 capula,Capula Investment Management,fixed_income_quant,C,3,0001557017,Capula Management Ltd,verified,0
 winton,Winton Group,trend_systematic,B,2,0001612063,WINTON GROUP Ltd,verified,0
-aspect_capital,Aspect Capital,trend_systematic,B,2,0001393234,Aspect Capital LTD,verified,0
+aspect_capital,Aspect Capital,trend_systematic,B,2,0001393234,Aspect Capital LTD,no_13f_filer,0
 voloridge,Voloridge Investment Management,systematic_quant,C,3,0001556921,"VOLORIDGE INVESTMENT MANAGEMENT, LLC",verified,0
-balyasny,Balyasny Asset Management,multi_strat,C,3,0001467423,"BALYASNY DEDICATED INVESTOR OFFSHORE FUND, LTD.",multi_entity,2
+balyasny,Balyasny Asset Management,multi_strat,C,3,0001467423,"BALYASNY DEDICATED INVESTOR OFFSHORE FUND, LTD.",no_13f_filer,2
 schonfeld,Schonfeld Strategic Advisors,multi_strat,C,3,0001665241,Schonfeld Strategic Advisors LLC,verified,0
 exoduspoint,ExodusPoint Capital,multi_strat,C,3,0001736225,"ExodusPoint Capital Management, LP",verified,0
 walleye,Walleye Capital,multi_strat,C,3,0001758720,Walleye Capital LLC,verified,0
-brevan_howard,Brevan Howard Asset Management,macro_discretionary,B,2,0001415453,Brevan Howard Asset Management LLP,verified,0
+brevan_howard,Brevan Howard Asset Management,macro_discretionary,B,2,0001415453,Brevan Howard Asset Management LLP,no_13f_filer,0
 element_capital,Element Capital Management,macro,C,3,0001535630,ELEMENT CAPITAL MANAGEMENT LLC,verified,0
 caxton,Caxton Associates,macro_discretionary,B,2,0000872573,CAXTON ASSOCIATES LP,multi_entity,1
 tudor,Tudor Investment Corp,macro_discretionary,B,2,0000923093,TUDOR INVESTMENT CORP ET AL,verified,0
@@ -33,20 +33,27 @@ pershing_square,Pershing Square Capital,activist_concentrated,A,1,0001336528,"Pe
 third_point,Third Point LLC,event_driven_activist,A,1,0001040273,Third Point LLC,verified,0
 glenview,Glenview Capital Management,long_short_equity,B,2,0001138995,"GLENVIEW CAPITAL MANAGEMENT, LLC",verified,0
 maverick,Maverick Capital,long_short_equity,B,3,0000934639,MAVERICK CAPITAL LTD,multi_entity,1
-sculptor,Sculptor Capital Management,multi_strat,B,3,0001403256,"Sculptor Capital Management, Inc.",verified,0
-davidson_kempner,Davidson Kempner Capital Management,multi_strat,B,3,0000937617,DAVIDSON KEMPNER CAPITAL MANAGEMENT LLC,multi_entity,1
+sculptor,Sculptor Capital Management,multi_strat,B,3,0001054587,Sculptor Capital LP,verified,0
+davidson_kempner,Davidson Kempner Capital Management,multi_strat,B,3,0001595082,DAVIDSON KEMPNER CAPITAL MANAGEMENT LP,verified,1
 king_street,King Street Capital,credit_distressed,B,3,0001218199,"KING STREET CAPITAL MANAGEMENT, L.P.",verified,0
 anchorage,Anchorage Capital,credit_distressed,B,3,0002007642,"Anchorage Capital Advisors, L.P.",multi_entity,1
 farallon,Farallon Capital Management,multi_strat,B,3,0000909661,FARALLON CAPITAL MANAGEMENT LLC,verified,0
 egerton,Egerton Capital,long_short_equity,B,3,0001581811,Egerton Capital (UK) LLP,multi_entity,1
 pelham,Pelham Capital,long_short_equity,B,3,0001654111,Pelham Capital Ltd.,verified,0
-brevan_systematic,Brevan Howard Systematic,systematic_macro,C,3,0001547398,DG Systematic Trading Fund Ltd,multi_entity,1
-numeric_investors,Numeric Investors / Man Numeric,systematic_factor,B,2,0000872480,NUMERIC INVESTORS LIMITED PARTNERSHIP,multi_entity,1
+brevan_systematic,Brevan Howard Systematic,systematic_macro,C,3,0001547398,DG Systematic Trading Fund Ltd,no_13f_filer,1
+numeric_investors,Numeric Investors / Man Numeric,systematic_factor,B,2,0000872480,NUMERIC INVESTORS LIMITED PARTNERSHIP,no_13f_filer,1
 acadian,Acadian Asset Management,systematic_factor,A,1,0000916542,ACADIAN ASSET MANAGEMENT LLC,verified,0
 panagora,PanAgora Asset Management,systematic_factor,B,2,0000883677,PANAGORA ASSET MANAGEMENT INC,verified,0
 first_quadrant,First Quadrant,systematic_factor,B,3,0001014736,FIRST QUADRANT LLC/CA,verified,0
-capstone,Capstone Investment Advisors,vol_systematic,B,3,0001580101,"Capstone Investment Advisors (Netherlands), B.V.",multi_entity,1
+capstone,Capstone Investment Advisors,vol_systematic,B,3,0001426196,"CAPSTONE INVESTMENT ADVISORS, LLC",verified,1
 squarepoint,Squarepoint Capital,systematic_quant,C,3,0001642575,Squarepoint Ops LLC,verified,0
-quoniam,Quoniam Asset Management,systematic_factor,B,3,0001655374,Quoniam Asset Management GmbH,verified,0
+quoniam,Quoniam Asset Management,systematic_factor,B,3,0001655374,Quoniam Asset Management GmbH,no_13f_filer,0
 robeco_quant,Robeco Quantitative,systematic_factor,B,3,0001418773,Robeco Institutional Asset Management B.V.,ambiguous,4
-graham_global,Graham Global Investment Fund,systematic_macro,C,3,0001521634,"Graham Global Discretionary ASP Fund, a series of Alternative Strategies Managed Futures &amp; Commodities Platform, LLC",multi_entity,2
+graham_global,Graham Global Investment Fund,systematic_macro,C,3,0001521634,"Graham Global Discretionary ASP Fund, a series of Alternative Strategies Managed Futures &amp; Commodities Platform, LLC",no_13f_filer,2
+wellington,Wellington Management,multi_strat_active,B,2,0001480302,WELLINGTON FUNDS DISTRIBUTORS INC.,no_13f_filer,9
+t_rowe_price,T Rowe Price Associates,multi_strat_active,B,2,0000940441,T ROWE PRICE ASSOCIATES INC,no_13f_filer,0
+gmo,GMO LLC,value_quant,A,2,,,no_13f_filer,0
+alliancebernstein,AllianceBernstein,multi_strat_active,B,3,0002103434,AllianceBernstein (Singapore) Ltd.,no_13f_filer,9
+fidelity_select,FMR LLC,multi_strat_active,B,3,0000315066,FMR LLC,verified,0
+dimensional,Dimensional Fund Advisors,systematic_factor,A,1,0000354204,DIMENSIONAL FUND ADVISORS LP,multi_entity,1
+research_affiliates,Research Affiliates,systematic_factor,A,2,0001314676,Research Affiliates Fundamental Index L P,no_13f_filer,1

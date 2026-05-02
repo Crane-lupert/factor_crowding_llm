@@ -379,6 +379,166 @@ def write_validated(results: list[FundResolution]) -> None:
             ])
 
 
+async def count_13f_hr_recent(
+    submissions_client: Any, cik: str, *, lookback_years: int = 5
+) -> int:
+    """Count 13F-HR filings in the recent submissions slice, filtered to the
+    last `lookback_years` of period_of_report.
+
+    For X1 Phase 0 trigger #3 (13F access ≥ 80% over 5y), a CIK that filed
+    13F-HR in 2018 but not in 2021-2025 is effectively useless — even though
+    the recent submissions JSON still mentions those old filings.
+
+    Uses SecSubmissionsClient's caching layer so repeated calls are free.
+    """
+    from datetime import date, timedelta
+    try:
+        sub_json = await submissions_client.fetch_submissions(cik)
+    except Exception:  # noqa: BLE001
+        return 0
+    recent = sub_json.get("filings", {}).get("recent", {})
+    forms = recent.get("form", [])
+    report_dates = recent.get("reportDate", [])
+    cutoff = date.today() - timedelta(days=365 * lookback_years)
+    n = 0
+    for i, f in enumerate(forms):
+        if not f.startswith("13F-HR"):
+            continue
+        if i >= len(report_dates):
+            continue
+        try:
+            d = date.fromisoformat(report_dates[i])
+        except ValueError:
+            continue
+        if d >= cutoff:
+            n += 1
+    return n
+
+
+async def revalidate_top50(*, ratio_threshold: int = 1) -> dict[str, Any]:
+    """For every fund in top50_validated.csv, check that primary_cik actually
+    files 13F-HR (>= ratio_threshold filings). If 0:
+        a) walk all_cik_candidates from the resolution log; promote first
+           with > 0 13F-HR filings;
+        b) if none, do a fresh EDGAR search without the 13F-HR type filter
+           and walk those candidates;
+        c) if still none, mark fund status = "no_13f_filer".
+
+    Writes refined data/funds/top50_validated.csv (in place) and a side
+    log data/funds/top50_revalidation.jsonl.
+    """
+    from .sec_submissions_client import SecSubmissionsClient
+
+    # Read existing resolution records (carry all_cik_candidates).
+    by_short_resolution: dict[str, dict[str, Any]] = {}
+    if RESOLUTION_JSONL.exists():
+        for line in RESOLUTION_JSONL.read_text(encoding="utf-8").splitlines():
+            if not line.strip():
+                continue
+            r = json.loads(line)
+            by_short_resolution[r["fund_short"]] = r
+
+    # Read validated.csv.
+    rows: list[dict[str, str]] = []
+    with VALIDATED_CSV.open(encoding="utf-8") as f:
+        for r in csv.DictReader(f):
+            rows.append(r)
+
+    revalidation_log = FUNDS_DIR / "top50_revalidation.jsonl"
+    if revalidation_log.exists():
+        revalidation_log.unlink()
+
+    summary = {"verified_filer": 0, "promoted": 0, "fresh_search_promoted": 0, "no_13f_filer": 0}
+
+    timeout = httpx.Timeout(30.0, connect=15.0, read=60.0)
+    async with httpx.AsyncClient(timeout=timeout, follow_redirects=True) as edgar_client:
+        async with SecSubmissionsClient() as sub_client:
+            for row in rows:
+                fs = row["fund_short"]
+                primary_cik = row.get("primary_cik", "")
+                action = "kept"
+                trace: list[dict[str, Any]] = []
+                if primary_cik:
+                    n_recent = await count_13f_hr_recent(sub_client, primary_cik)
+                    trace.append({"step": "primary", "cik": primary_cik, "n_13f_hr": n_recent})
+                    if n_recent >= ratio_threshold:
+                        summary["verified_filer"] += 1
+                    else:
+                        # Walk candidates from resolution log.
+                        res = by_short_resolution.get(fs, {})
+                        for cand in res.get("all_cik_candidates", []):
+                            cik2 = cand.get("cik", "")
+                            if cik2 == primary_cik:
+                                continue
+                            n2 = await count_13f_hr_recent(sub_client, cik2)
+                            trace.append({"step": "candidate", "cik": cik2, "n_13f_hr": n2, "name": cand.get("company_name")})
+                            if n2 >= ratio_threshold:
+                                row["primary_cik"] = cik2
+                                row["primary_company_name"] = cand.get("company_name", "")
+                                row["status"] = "verified"
+                                summary["promoted"] += 1
+                                action = "promoted_from_log"
+                                break
+                        else:
+                            # Fresh EDGAR search WITHOUT 13F-HR filter; iterate.
+                            # Promoted candidate MUST share the fund's distinctive token
+                            # (longest non-stopword token from the expected_filer_full_name)
+                            # to avoid mis-promotion (e.g., "Graham Global" -> "GRAHAM & DODD FUND").
+                            full_name = row["expected_filer_full_name"]
+                            full_name_norm = _normalize_for_match(full_name)
+                            distinctive_tokens = [t for t in full_name_norm.split() if len(t) >= 4]
+                            if not distinctive_tokens:
+                                first = full_name.split()[0] if full_name.split() else ""
+                                if first:
+                                    distinctive_tokens = [first.lower()]
+                            fresh_promoted = False
+                            for variant in _name_variants(full_name):
+                                _html, fresh = await fetch_one(edgar_client, variant, filing_type="")
+                                for cand in fresh[:8]:
+                                    cand_norm = _normalize_for_match(cand.company_name)
+                                    # ALL distinctive tokens (>=4 chars) must appear in cand_norm.
+                                    # Single-token funds (AQR) just need that token.
+                                    if distinctive_tokens:
+                                        if not all(t in cand_norm for t in distinctive_tokens):
+                                            trace.append({"step": "fresh_skip", "variant": variant, "cik": cand.cik, "name": cand.company_name, "reason": "missing_distinctive_token"})
+                                            continue
+                                    n3 = await count_13f_hr_recent(sub_client, cand.cik)
+                                    trace.append({"step": "fresh", "variant": variant, "cik": cand.cik, "n_13f_hr": n3, "name": cand.company_name})
+                                    if n3 >= ratio_threshold:
+                                        row["primary_cik"] = cand.cik
+                                        row["primary_company_name"] = cand.company_name
+                                        row["status"] = "verified"
+                                        summary["fresh_search_promoted"] += 1
+                                        action = "promoted_from_fresh_search"
+                                        fresh_promoted = True
+                                        break
+                                if fresh_promoted:
+                                    break
+                            if not fresh_promoted:
+                                row["status"] = "no_13f_filer"
+                                summary["no_13f_filer"] += 1
+                                action = "no_13f_filer"
+                else:
+                    row["status"] = "no_13f_filer"
+                    summary["no_13f_filer"] += 1
+                    action = "no_primary_cik"
+                # Persist trace.
+                with revalidation_log.open("a", encoding="utf-8") as f:
+                    f.write(json.dumps({"fund_short": fs, "action": action, "trace": trace, "final_cik": row["primary_cik"]}, ensure_ascii=False, default=str) + "\n")
+
+    # Write back validated.csv.
+    with VALIDATED_CSV.open("w", encoding="utf-8", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["fund_short", "expected_filer_full_name", "role", "letter_tier", "priority",
+                    "primary_cik", "primary_company_name", "status", "n_alt_candidates"])
+        for r in rows:
+            w.writerow([r["fund_short"], r["expected_filer_full_name"], r["role"], r["letter_tier"],
+                        r["priority"], r["primary_cik"], r["primary_company_name"], r["status"],
+                        r.get("n_alt_candidates", "0")])
+    summary["total"] = len(rows)
+    return summary
+
+
 def summarize(results: list[FundResolution]) -> dict[str, Any]:
     by_status: dict[str, int] = {}
     for r in results:
