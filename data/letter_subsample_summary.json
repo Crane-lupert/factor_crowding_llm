@@ -1,0 +1,86 @@
+{
+  "started_at": "2026-05-03T04:53:43+0900",
+  "n_seeds": 20,
+  "pass_count": 20,
+  "yield_pct": 100.0,
+  "by_layer": {
+    "curl_cffi": 20
+  },
+  "by_fund_seed_count": {
+    "aqr": 12,
+    "bridgewater": 8
+  },
+  "discovery": [
+    {
+      "fund": "aqr",
+      "base_url": "https://www.aqr.com/Insights",
+      "status": 200,
+      "n_urls": 15,
+      "urls": [
+        "https://www.aqr.com/Insights/Research",
+        "https://www.aqr.com/Insights/Perspectives",
+        "https://www.aqr.com/Insights/Research/Alternative-Thinking",
+        "https://www.aqr.com/Insights/Datasets",
+        "https://www.aqr.com/Insights/Quick-Takes",
+        "https://www.aqr.com/Insights/Research/Working-Paper/The-Tax-Benefits-of-Pre-Tax-Alpha",
+        "https://www.aqr.com/Insights/Research/Tax-Aware-Investing/Why-More-Alpha-Can-Mean-More-Tax-Benefits",
+        "https://www.aqr.com/Insights/Research/Journal-Article/An-Interview-with-Jordan-Brooks-Multi-Asset-Strategies-and-Asset-Allocation",
+        "https://www.aqr.com/Insights/Research/Alternative-Thinking/2026-Capital-Market-Assumptions-for-Major-Asset-Classes",
+        "https://www.aqr.com/Insights/Research/Working-Paper/Climate-Risk-Pricing",
+        "https://www.aqr.com/Insights/Research/Alternative-Thinking/Hold-the-Dip",
+        "https://www.aqr.com/Insights/Research/White-Papers/Active-Extension",
+        "https://www.aqr.com/Insights/Research/White-Papers/Diversifying-Alternatives-and-the-Rearview-Mirror",
+        "https://www.aqr.com/Insights/Research/Tax-Aware-Investing/Food-for-Thought-Tracking-Error",
+        "https://www.aqr.com/Insights/Research/White-Papers/Bond-Market-Focus-Yield-Curves-and-Mean-Reverting-Rate-Expectations"
+      ],
+      "fetched_at": "2026-05-03T04:53:34+0900"
+    },
+    {
+      "fund": "bridgewater",
+      "base_url": "https://www.bridgewater.com/research-and-insights",
+      "status": 200,
+      "n_urls": 30,
+      "urls": [
+        "https://www.bridgewater.com/research-and-insights/modern-mercantilism",
+        "https://www.bridgewater.com/research-and-insights/portfolio-challenges",
+        "https://www.bridgewater.com/research-and-insights/artificial-intelligence",
+        "https://www.bridgewater.com/research-and-insights/global-outlook-our-cios-on-modern-mercantilism-ai-and-managing-money-today",
+        "https://www.bridgewater.com/research-and-insights/the-macro-implications-of-the-ai-capex-boom",
+        "https://www.bridgewater.com/research-and-insights/googles-gemini-3-means-ais-resource-grab-phase-is-on",
+        "https://www.bridgewater.com/research-and-insights/how-canada-is-responding-to-american-mercantilism",
+        "https://www.bridgewater.com/research-and-insights/power-politics-energy-self-sufficiency-in-a-modern-mercantilist-world",
+        "https://www.bridgewater.com/research-and-insights/the-unstable-market-equilibrium-with-co-cio-bob-prince",
+        "https://www.bridgewater.com/research-and-insights/taking-stock-of-the-gold-rally",
+        "https://www.bridgewater.com/research-and-insights/a-new-era-of-higher-inflation-risks",
+        "https://www.bridgewater.com/research-and-insights/what-would-it-take-to-bring-back-us-manufacturing-part-1-americas-structural-headwinds",
+        "https://www.bridgewater.com/research-and-insights/what-would-it-take-to-bring-back-us-manufacturing-part-2-making-american-manufacturing-more-productive",
+        "https://www.bridgewater.com/research-and-insights/assessing-the-vulnerabilities-in-portfolios-and-what-to-do-about-them",
+        "https://www.bridgewater.com/research-and-insights/an-update-on-the-big-forces-shaping-markets-today-with-greg-jensen",
+        "https://www.bridgewater.com/research-and-insights/our-outlook-and-the-threats-we-see-to-portfolios-with-co-cio-karen-karniol-tambour",
+        "https://www.bridgewater.com/research-and-insights/is-the-green-energy-transition-dead",
+        "https://www.bridgewater.com/research-and-insights/gold-hits-all-time-highs-assessing-the-rally-and-golds-role-in-portfolios",
+        "https://www.bridgewater.com/research-and-insights/pulitzer-prize-winner-daniel-yergin-on-how-the-energy-landscape-is-changing",
+        "https://www.bridgewater.com/research-and-insights/are-we-still-on-the-path-to-equilibrium",
+        "https://www.bridgewater.com/research-and-insights/global-economies-converging-on-equilibrium-confront-a-geopolitical-regime-shift",
+        "https://www.bridgewater.com/research-and-insights/our-thoughts-on-large-us-deficits-and-their-impact-on-bond-yields",
+        "https://www.bridgewater.com/research-and-insights/ai-today-and-tomorrow",
+        "https://www.bridgewater.com/research-and-insights/ray-dalio-shares-his-latest-on-the-five-big-forces-from-the-oceanxplorer",
+        "https://www.bridgewater.com/research-and-insights/temasek-cio-rohit-sipahimalani-and-bridgewater-co-cio-bob-prince-on-building-a-resilient-equity-portfolio",
+        "https://www.bridgewater.com/research-and-insights/us-exceptionalism-drivers-of-equity-outperformance-and-whats-needed-for-a-repeat",
+        "https://www.bridgewater.com/research-and-insights/gic-and-bridgewater-identify-the-major-issues-facing-investors-in-the-years-ahead",
+        "https://www.bridgewater.com/research-and-insights/is-an-ai-bubble-ahead-of-us-or-behind-us",
+        "https://www.bridgewater.com/research-and-insights/world-bank-president-ajay-banga-speaks-with-ceo-nir-bar-dea-on-the-future-of-development-in-africa",
+        "https://www.bridgewater.com/research-and-insights/changing-sub-saharan-africas-growth-trajectory"
+      ],
+      "fetched_at": "2026-05-03T04:53:34+0900"
+    },
+    {
+      "fund": "two_sigma",
+      "base_url": "https://www.twosigma.com/insights/",
+      "status": 200,
+      "n_urls": 0,
+      "urls": [],
+      "fetched_at": "2026-05-03T04:53:35+0900"
+    }
+  ]
+}

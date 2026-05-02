@@ -1,0 +1,221 @@
+"""Discover letter URLs from AQR / Bridgewater / Two Sigma index pages.
+
+Day 4-5 deliverable. Crawls each Tier-A source's public-research index
+page, extracts article/letter URLs, then hands them to
+`letter_scraper.fetch_letter` for the actual sub-sample crawl.
+
+Per Day 1 first-fetch dry-run, AQR + Two Sigma return HTTP 200 via direct
+httpx; Bridgewater + Two Sigma may need curl_cffi Chrome 131 (D-q2.2 lesson).
+
+Run:
+    python -m factor_crowding_llm.letter_index_discover
+"""
+
+from __future__ import annotations
+
+import asyncio
+import csv
+import json
+import re
+import sys
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+from urllib.parse import urljoin, urlparse
+
+import httpx
+
+from .letter_scraper import SOURCES, n20_subsample_pilot
+from .manifest import REPO_ROOT
+from .sec_submissions_client import USER_AGENT
+
+
+SEED_URLS_CSV = REPO_ROOT / "data" / "funds" / "letter_seed_urls.csv"
+LETTER_INDEX_SUMMARY = REPO_ROOT / "data" / "letter_subsample_summary.json"
+
+
+# Per-source URL filter: only links that look like article-detail pages,
+# not navigation / category / search / login pages.
+def _aqr_filter(href: str) -> bool:
+    return ("/Insights/" in href or "/Research/" in href) and not href.endswith("/Insights")
+
+
+def _bridgewater_filter(href: str) -> bool:
+    return "/research-and-insights/" in href and href.count("/research-and-insights/") == 1
+
+
+def _two_sigma_filter(href: str) -> bool:
+    return "/insights/article/" in href or "/insights/perspectives/" in href
+
+
+SOURCE_FILTERS: dict[str, Any] = {
+    "aqr": _aqr_filter,
+    "bridgewater": _bridgewater_filter,
+    "two_sigma": _two_sigma_filter,
+}
+
+
+_HREF_RE = re.compile(r'href=["\']([^"\']+)["\']', re.IGNORECASE)
+
+
+async def _fetch_index_html(client: httpx.AsyncClient, url: str, *, cf_first: bool) -> tuple[int, str]:
+    headers = {"User-Agent": USER_AGENT, "Accept": "text/html,*/*;q=0.8"}
+    if cf_first:
+        # Cloudflare-protected: skip httpx, go straight to curl_cffi.
+        try:
+            from curl_cffi import requests as cf_requests  # type: ignore
+        except Exception:
+            return 0, ""
+        loop = asyncio.get_running_loop()
+        def _go() -> Any:
+            return cf_requests.get(url, impersonate="chrome131", headers={"User-Agent": USER_AGENT}, timeout=60)
+        r = await loop.run_in_executor(None, _go)
+        return int(r.status_code), (r.text or "")
+    # httpx primary; if 403/non-HTML, fall back to curl_cffi.
+    try:
+        resp = await client.get(url, headers=headers)
+        if resp.status_code in {403, 503} or "cloudflare" in (resp.text[:512].lower() if resp.text else ""):
+            try:
+                from curl_cffi import requests as cf_requests  # type: ignore
+            except Exception:
+                return resp.status_code, ""
+            loop = asyncio.get_running_loop()
+            def _go() -> Any:
+                return cf_requests.get(url, impersonate="chrome131", headers={"User-Agent": USER_AGENT}, timeout=60)
+            r = await loop.run_in_executor(None, _go)
+            return int(r.status_code), (r.text or "")
+        return resp.status_code, resp.text
+    except Exception:
+        return 0, ""
+
+
+def _extract_article_urls(base_url: str, html: str, source_filter: Any, max_urls: int = 30) -> list[str]:
+    """Extract distinct article-detail URLs from the index page HTML."""
+    urls: list[str] = []
+    seen: set[str] = set()
+    for m in _HREF_RE.finditer(html):
+        raw = m.group(1)
+        if raw.startswith("javascript:") or raw.startswith("mailto:") or raw == "#":
+            continue
+        absolute = urljoin(base_url, raw)
+        # Strip URL fragment + query for dedup.
+        u = urlparse(absolute)
+        clean = u._replace(fragment="", query="").geturl()
+        if clean in seen:
+            continue
+        if not source_filter(clean):
+            continue
+        seen.add(clean)
+        urls.append(clean)
+        if len(urls) >= max_urls:
+            break
+    return urls
+
+
+@dataclass
+class IndexCrawl:
+    fund: str
+    base_url: str
+    status: int
+    n_urls: int
+    urls: list[str] = field(default_factory=list)
+    fetched_at: str = field(default_factory=lambda: time.strftime("%Y-%m-%dT%H:%M:%S%z"))
+
+
+async def discover_all() -> list[IndexCrawl]:
+    timeout = httpx.Timeout(30.0, connect=15.0, read=60.0)
+    crawls: list[IndexCrawl] = []
+    async with httpx.AsyncClient(timeout=timeout, follow_redirects=True) as client:
+        for fund, src in SOURCES.items():
+            status, html = await _fetch_index_html(client, src.base_url, cf_first=src.cloudflare_likely)
+            urls = _extract_article_urls(src.base_url, html, SOURCE_FILTERS[fund]) if html else []
+            crawls.append(IndexCrawl(fund=fund, base_url=src.base_url, status=status, n_urls=len(urls), urls=urls))
+    return crawls
+
+
+def _allocate_n20(crawls: list[IndexCrawl], n: int = 20) -> list[tuple[str, str, str]]:
+    """Allocate n=20 letter URLs across sources, weighting Tier-A funds equally.
+    Returns list of (fund_short, period_proxy, url)."""
+    out: list[tuple[str, str, str]] = []
+    per_source = max(1, n // max(1, len(crawls)))
+    for c in crawls:
+        for i, url in enumerate(c.urls[:per_source]):
+            # Use a synthetic period (year-only proxy) — Day 5 task is to extract
+            # actual publication date from the article page.
+            period = f"unknown_{i+1}"
+            out.append((c.fund, period, url))
+    # Top up to n if we ran short.
+    if len(out) < n:
+        for c in crawls:
+            for i, url in enumerate(c.urls[per_source:per_source*2]):
+                if len(out) >= n:
+                    break
+                out.append((c.fund, f"unknown_x{i+1}", url))
+    return out[:n]
+
+
+def _persist_seed_csv(seeds: list[tuple[str, str, str]]) -> None:
+    SEED_URLS_CSV.parent.mkdir(parents=True, exist_ok=True)
+    with SEED_URLS_CSV.open("w", encoding="utf-8", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["fund_short", "period_proxy", "url"])
+        for fs, p, u in seeds:
+            w.writerow([fs, p, u])
+
+
+def main() -> int:
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")  # type: ignore[union-attr]
+        except (AttributeError, ValueError):
+            pass
+
+    print("=== Letter index discovery (AQR + Bridgewater + Two Sigma) ===")
+    crawls = asyncio.run(discover_all())
+    for c in crawls:
+        print(f"  {c.fund:12s} status={c.status} found {c.n_urls:3d} candidate URLs")
+        for u in c.urls[:3]:
+            print(f"      - {u}")
+
+    seeds = _allocate_n20(crawls, n=20)
+    print(f"\nAllocated n={len(seeds)} for sub-sample crawl:")
+    by_fund: dict[str, int] = {}
+    for fs, _, _ in seeds:
+        by_fund[fs] = by_fund.get(fs, 0) + 1
+    for fs, n in sorted(by_fund.items()):
+        print(f"  {fs}: {n}")
+    _persist_seed_csv(seeds)
+
+    if not seeds:
+        print("\nNo seeds discovered — abort.")
+        return 4
+
+    print("\n=== n=20 letter scrape sub-sample ===")
+    outcomes = asyncio.run(n20_subsample_pilot(seeds))
+    pass_n = sum(1 for o in outcomes if o.pass_)
+    print(f"Pass: {pass_n}/{len(outcomes)} = {100*pass_n/max(1,len(outcomes)):.1f}%")
+    by_layer: dict[str, int] = {}
+    for o in outcomes:
+        by_layer[o.layer] = by_layer.get(o.layer, 0) + 1
+    print("Layer distribution:")
+    for k, v in sorted(by_layer.items()):
+        print(f"  {k:18s} : {v}")
+    summary = {
+        "started_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+        "n_seeds": len(seeds),
+        "pass_count": pass_n,
+        "yield_pct": round(100*pass_n/max(1,len(outcomes)), 1),
+        "by_layer": by_layer,
+        "by_fund_seed_count": by_fund,
+        "discovery": [c.__dict__ for c in crawls],
+    }
+    LETTER_INDEX_SUMMARY.write_text(
+        json.dumps(summary, indent=2, ensure_ascii=False, default=str),
+        encoding="utf-8",
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
