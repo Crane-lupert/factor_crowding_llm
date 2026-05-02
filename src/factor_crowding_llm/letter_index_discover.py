@@ -120,9 +120,19 @@ SOURCE_FILTERS: dict[str, Any] = {
 # Sitemap fallback URL per source. Used when the index-page crawl yields
 # 0 candidate URLs (e.g., SPA where articles aren't in the static HTML).
 # Two Sigma's main index is JS-rendered; the WP sitemap exposes articles.
+#
+# Day 9 expansion: AQR + Bridgewater also have sitemaps. AQR's flat sitemap
+# yields 855 URLs (vs ~15 from index page); Bridgewater's master sitemap
+# nests sub-sitemaps by date — `is_sitemap_index=True` triggers recursive
+# crawl.
 SITEMAP_FALLBACK: dict[str, str] = {
     "two_sigma": "https://www.twosigma.com/articles-sitemap.xml",
+    "aqr": "https://www.aqr.com/sitemap.xml",
+    "bridgewater": "https://www.bridgewater.com/sitemap.xml",
 }
+
+# Sources whose sitemap is a sitemapindex (nested). Crawl recursively.
+SITEMAP_INDEX_SOURCES = frozenset({"bridgewater"})
 
 
 _LOC_RE = re.compile(r"<loc>([^<]+)</loc>", re.IGNORECASE)
@@ -139,6 +149,39 @@ def _extract_sitemap_urls(xml_text: str, source_filter: Any, max_urls: int = 30)
         out.append(u)
         if len(out) >= max_urls:
             break
+    return out
+
+
+def _extract_all_sitemap_locs(xml_text: str) -> list[str]:
+    """Extract all <loc> entries (used to walk a sitemap-index)."""
+    return [m.group(1).strip() for m in _LOC_RE.finditer(xml_text)]
+
+
+async def _expand_sitemap_index(
+    client: httpx.AsyncClient, master_url: str, source_filter: Any,
+    *, cf_first: bool, max_urls: int = 300,
+) -> list[str]:
+    """Walk a sitemap-index (Bridgewater pattern): master → sub-sitemaps →
+    article URLs. Returns up to `max_urls` filtered article URLs."""
+    status, master_text = await _fetch_index_html(client, master_url, cf_first=cf_first)
+    if not master_text:
+        return []
+    sub_sitemap_urls = _extract_all_sitemap_locs(master_text)
+    out: list[str] = []
+    seen: set[str] = set()
+    for sub_url in sub_sitemap_urls:
+        if not sub_url.endswith(".xml"):
+            continue
+        sub_status, sub_text = await _fetch_index_html(client, sub_url, cf_first=cf_first)
+        if not sub_text:
+            continue
+        for u in _extract_sitemap_urls(sub_text, source_filter, max_urls=max_urls * 2):
+            if u in seen:
+                continue
+            seen.add(u)
+            out.append(u)
+            if len(out) >= max_urls:
+                return out
     return out
 
 
@@ -209,20 +252,51 @@ class IndexCrawl:
     fetched_at: str = field(default_factory=lambda: time.strftime("%Y-%m-%dT%H:%M:%S%z"))
 
 
-async def discover_all() -> list[IndexCrawl]:
-    timeout = httpx.Timeout(30.0, connect=15.0, read=60.0)
+async def discover_all(*, sitemap_first: bool = False, max_urls_per_source: int = 300) -> list[IndexCrawl]:
+    """Discover article URLs per source.
+
+    Args:
+        sitemap_first: when True (Day 9+ expansion), prefer sitemap over
+            index-page crawl. AQR sitemap yields ~855 URLs vs ~15 from index;
+            Bridgewater sitemap-index yields ~150-300 vs ~30 from index.
+        max_urls_per_source: cap to keep dispatch budget manageable.
+    """
+    timeout = httpx.Timeout(60.0, connect=15.0, read=120.0)
     crawls: list[IndexCrawl] = []
     async with httpx.AsyncClient(timeout=timeout, follow_redirects=True) as client:
         for fund, src in SOURCES.items():
-            status, html = await _fetch_index_html(client, src.base_url, cf_first=src.cloudflare_likely)
-            urls = _extract_article_urls(src.base_url, html, SOURCE_FILTERS[fund]) if html else []
-            # Sitemap fallback when index-page crawl yields 0 candidates (SPA case).
-            if not urls and fund in SITEMAP_FALLBACK:
+            urls: list[str] = []
+            status: int = 0
+            if sitemap_first and fund in SITEMAP_FALLBACK:
                 sm_url = SITEMAP_FALLBACK[fund]
-                sm_status, sm_text = await _fetch_index_html(client, sm_url, cf_first=src.cloudflare_likely)
-                if sm_text:
-                    urls = _extract_sitemap_urls(sm_text, SOURCE_FILTERS[fund])
-                    status = sm_status
+                if fund in SITEMAP_INDEX_SOURCES:
+                    urls = await _expand_sitemap_index(
+                        client, sm_url, SOURCE_FILTERS[fund],
+                        cf_first=src.cloudflare_likely, max_urls=max_urls_per_source,
+                    )
+                    status = 200 if urls else 0
+                else:
+                    sm_status, sm_text = await _fetch_index_html(client, sm_url, cf_first=src.cloudflare_likely)
+                    if sm_text:
+                        urls = _extract_sitemap_urls(sm_text, SOURCE_FILTERS[fund], max_urls=max_urls_per_source)
+                        status = sm_status
+            if not urls:
+                # Fall back to index-page crawl.
+                status, html = await _fetch_index_html(client, src.base_url, cf_first=src.cloudflare_likely)
+                urls = _extract_article_urls(src.base_url, html, SOURCE_FILTERS[fund]) if html else []
+                # Last-resort: sitemap fallback for SPA index pages.
+                if not urls and fund in SITEMAP_FALLBACK:
+                    sm_url = SITEMAP_FALLBACK[fund]
+                    if fund in SITEMAP_INDEX_SOURCES:
+                        urls = await _expand_sitemap_index(
+                            client, sm_url, SOURCE_FILTERS[fund],
+                            cf_first=src.cloudflare_likely, max_urls=max_urls_per_source,
+                        )
+                    else:
+                        sm_status, sm_text = await _fetch_index_html(client, sm_url, cf_first=src.cloudflare_likely)
+                        if sm_text:
+                            urls = _extract_sitemap_urls(sm_text, SOURCE_FILTERS[fund], max_urls=max_urls_per_source)
+                            status = sm_status
             crawls.append(IndexCrawl(fund=fund, base_url=src.base_url, status=status, n_urls=len(urls), urls=urls))
     return crawls
 
@@ -282,10 +356,16 @@ def main() -> int:
                    help="Day 7 mode: fetch a broad pool, score by factor_kw density, persist top-n")
     p.add_argument("--exclude-source", action="append", default=[],
                    help="Drop a source from discovery (e.g., --exclude-source two_sigma)")
+    p.add_argument("--sitemap-first", action="store_true",
+                   help="Day 9: prefer sitemap.xml over index-page crawl (massive expansion)")
+    p.add_argument("--max-per-source", type=int, default=300,
+                   help="Cap URLs per source (sitemap can return 800+ for AQR)")
     args = p.parse_args()
 
     print("=== Letter index discovery (AQR + Bridgewater + Two Sigma) ===")
-    crawls = asyncio.run(discover_all())
+    crawls = asyncio.run(discover_all(
+        sitemap_first=args.sitemap_first, max_urls_per_source=args.max_per_source
+    ))
     if args.exclude_source:
         crawls = [c for c in crawls if c.fund not in args.exclude_source]
         print(f"  (excluded sources: {args.exclude_source})")

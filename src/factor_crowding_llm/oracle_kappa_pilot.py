@@ -446,24 +446,99 @@ def build_kappa_matrix(
 
 # ----- Pilot orchestrator -----
 
-async def run_pilot(*, n: int, execute: bool) -> dict[str, Any]:
+async def run_pilot(
+    *, n: int, execute: bool,
+    tier: str = "all",  # "all" | "tier_a" | "tier_b_from_existing" | "tier_b_holdout"
+    holdout_frac: float = 0.05,
+    spend_cap_usd: float = 28.0,  # halt rule
+) -> dict[str, Any]:
     letters_all = list_cached_letters()
     # Prefer letters with non-zero factor keyword density first (signal).
     letters_all.sort(key=lambda l: (-(l.factor_kw_hits), -l.char_count))
-    letters = letters_all[:n]
-    if not letters:
-        return {"error": "no cached letters; run letter_index_discover first"}
 
-    print(f"=== Oracle κ pilot: n={len(letters)} letters × 3 vendors ===")
-    for l in letters:
+    # Determine which letters to dispatch based on tier mode.
+    letters: list[ExtractedLetter] = []
+    if tier in ("all", "tier_a"):
+        # Idempotency: skip letters already dispatched at this tier.
+        existing = list(read_jsonl(manifest_path("classify", jsonl=True)))
+        if tier == "tier_a":
+            tier_a_short_names = {vs for vs, _ in TIER_A_VENDORS}
+            already: dict[str, set[str]] = {}
+            for r in existing:
+                if r.get("vendor_short") in tier_a_short_names and not r.get("error"):
+                    already.setdefault(r["letter_id"], set()).add(r["vendor_short"])
+            # A letter is "fully Tier-A done" iff all Tier-A vendors ran without error.
+            fully_done = {lid for lid, vs in already.items() if vs == tier_a_short_names}
+        else:
+            already_lids = {r["letter_id"] for r in existing if not r.get("error")}
+            fully_done = already_lids
+        letters = [l for l in letters_all if _letter_id(l) not in fully_done][:n]
+        skipped = len(letters_all) - len(letters)
+        if skipped > 0:
+            print(f"Idempotency: skipped {skipped} letters already dispatched at tier={tier}.")
+    elif tier == "tier_b_from_existing":
+        # Read manifest_classify.jsonl, find letter_ids where ≥1 Tier-A vendor emitted ≥1 row.
+        existing = list(read_jsonl(manifest_path("classify", jsonl=True)))
+        emit_positive_lids: set[str] = set()
+        tier_a_short_names = {vs for vs, _ in TIER_A_VENDORS}
+        for r in existing:
+            if r.get("vendor_short") in tier_a_short_names and r.get("n_rows", 0) > 0:
+                emit_positive_lids.add(r["letter_id"])
+        # Also: skip letters where Opus already ran.
+        opus_already_ran: set[str] = set()
+        for r in existing:
+            if r.get("vendor_short") in {"opus_4_6", "opus_4"} and r.get("vendor_model") and not r.get("error"):
+                opus_already_ran.add(r["letter_id"])
+        candidate_lids = emit_positive_lids - opus_already_ran
+        # Match letters by their _letter_id() hash.
+        letters = [l for l in letters_all if _letter_id(l) in candidate_lids]
+        print(f"Tier-B from existing: {len(emit_positive_lids)} emit-positive Tier-A letters; "
+              f"{len(opus_already_ran)} already had Opus → {len(letters)} new dispatch.")
+    elif tier == "tier_b_holdout":
+        existing = list(read_jsonl(manifest_path("classify", jsonl=True)))
+        # 0-emit Tier-A letters (where Sonnet AND Llama both emitted 0 rows).
+        per_letter_emit: dict[str, dict[str, int]] = {}
+        for r in existing:
+            per_letter_emit.setdefault(r["letter_id"], {})[r.get("vendor_short", "")] = r.get("n_rows", 0)
+        zero_emit_lids = [lid for lid, votes in per_letter_emit.items()
+                          if all(votes.get(v, 0) == 0 for v, _ in TIER_A_VENDORS)
+                          and all(v in votes for v, _ in TIER_A_VENDORS)]
+        opus_already_ran = {r["letter_id"] for r in existing
+                            if r.get("vendor_short") in {"opus_4_6", "opus_4"}}
+        zero_emit_lids = [lid for lid in zero_emit_lids if lid not in opus_already_ran]
+        # Random 5% sample.
+        import random as _random
+        _random.seed(42)  # reproducible
+        n_holdout = max(1, int(len(zero_emit_lids) * holdout_frac))
+        sampled = _random.sample(zero_emit_lids, min(n_holdout, len(zero_emit_lids)))
+        letters = [l for l in letters_all if _letter_id(l) in sampled]
+        print(f"Tier-B holdout: {len(zero_emit_lids)} zero-emit candidates → {len(sampled)} sampled (5%) → "
+              f"{len(letters)} matched.")
+    else:
+        return {"error": f"unknown tier: {tier}"}
+
+    if not letters:
+        return {"error": f"no letters to dispatch in tier={tier}; run letter_index_discover or upstream Tier-A first"}
+
+    # Vendor selection by tier.
+    vendor_tuple = {
+        "all": VENDORS,
+        "tier_a": TIER_A_VENDORS,
+        "tier_b_from_existing": TIER_B_VENDORS,
+        "tier_b_holdout": TIER_B_VENDORS,
+    }[tier]
+
+    print(f"=== Oracle κ pilot tier={tier}: n={len(letters)} letters × {len(vendor_tuple)} vendors ===")
+    for l in letters[:30]:
         print(f"  {l.fund_short:12s} {l.period:15s} chars={l.char_count:5d} kw={l.factor_kw_hits}")
+    if len(letters) > 30:
+        print(f"  ... and {len(letters)-30} more")
 
     if not execute:
         print("\n[--dry-run] skipping LLM dispatch.")
-        return {"n_letters": len(letters), "executed": False, "letters": [l.__dict__ for l in letters]}
+        return {"n_letters": len(letters), "executed": False, "tier": tier}
 
-    # Live dispatch — direct httpx (bypassing OpenRouterClient.complete which
-    # has a thread-safety bug; see _try_dispatch_one for the workaround).
+    # Live dispatch.
     import os as _os
     from dotenv import load_dotenv as _load_dotenv
     _load_dotenv("D:/vscode/portfolio-coordination/.env")
@@ -471,15 +546,27 @@ async def run_pilot(*, n: int, execute: bool) -> dict[str, Any]:
     if not api_key:
         return {"error": "OPENROUTER_API_KEY missing from environment"}
 
-    executor = ThreadPoolExecutor(max_workers=6)
-    sem = asyncio.Semaphore(3)  # bound parallel letter-groups
+    # Pre-flight spend check: read existing classify cost + warn if close to cap.
+    existing = list(read_jsonl(manifest_path("classify", jsonl=True)))
+    cumulative_so_far = sum(float(r.get("cost_usd", 0.0) or 0.0) for r in existing)
+    print(f"Cumulative classify cost so far: ${cumulative_so_far:.4f}")
+    if cumulative_so_far >= spend_cap_usd:
+        return {"error": f"spend cap ${spend_cap_usd} already exceeded ({cumulative_so_far:.4f})", "halt": True}
+
+    executor = ThreadPoolExecutor(max_workers=8)
+    sem = asyncio.Semaphore(4)
 
     all_results: list[VendorCallResult] = []
+    halt_signal = {"halted": False, "reason": ""}
+
     async def _bounded(letter: ExtractedLetter) -> list[VendorCallResult]:
         async with sem:
-            return await dispatch_one_letter(api_key, executor, letter)
+            if halt_signal["halted"]:
+                return []
+            return await dispatch_one_letter(api_key, executor, letter, vendors=vendor_tuple)
 
     tasks = [_bounded(l) for l in letters]
+    batch_running_cost = cumulative_so_far
     for fut in asyncio.as_completed(tasks):
         res = await fut
         all_results.extend(res)
@@ -493,7 +580,14 @@ async def run_pilot(*, n: int, execute: bool) -> dict[str, Any]:
                 "n_rows": len(r.rows), "rows": r.rows, "error": r.error,
                 "elapsed_sec": r.elapsed_sec, "cost_usd": r.cost_usd,
                 "ts": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+                "tier": tier,
             })
+            batch_running_cost += float(r.cost_usd or 0.0)
+        # Hard freeze rule (CLAUDE.md §3.2 #6 — Phase 0+1 cumulative ≤ $30; halt at $28).
+        if batch_running_cost >= spend_cap_usd and not halt_signal["halted"]:
+            halt_signal["halted"] = True
+            halt_signal["reason"] = f"cumulative ${batch_running_cost:.4f} ≥ cap ${spend_cap_usd}"
+            print(f"\n[HALT] {halt_signal['reason']}")
 
     # Aggregate + κ. Two perspectives:
     #   (A) Strict: only (letter, factor) pairs where ALL 3 vendors emitted a row.
@@ -571,9 +665,23 @@ def main() -> int:
     p.add_argument("--n", type=int, default=20, help="Number of letters")
     p.add_argument("--execute", action="store_true", help="Live LLM dispatch (else dry-run)")
     p.add_argument("--dry", action="store_true", help="Dry-run (no LLM calls)")
+    p.add_argument("--tier-a", action="store_true", help="Day 9: dispatch only Tier-A (Sonnet+Llama)")
+    p.add_argument("--tier-b-from-existing", action="store_true",
+                   help="Day 9: dispatch Opus only on letters where ≥1 Tier-A vendor emitted")
+    p.add_argument("--tier-b-holdout", action="store_true",
+                   help="Day 9: dispatch Opus on 5%% random sample of Tier-A 0-emit letters")
+    p.add_argument("--spend-cap", type=float, default=28.0, help="Hard halt at this cumulative spend (USD)")
     args = p.parse_args()
     execute = args.execute and not args.dry
-    summary = asyncio.run(run_pilot(n=args.n, execute=execute))
+    if args.tier_a:
+        tier = "tier_a"
+    elif args.tier_b_from_existing:
+        tier = "tier_b_from_existing"
+    elif args.tier_b_holdout:
+        tier = "tier_b_holdout"
+    else:
+        tier = "all"
+    summary = asyncio.run(run_pilot(n=args.n, execute=execute, tier=tier, spend_cap_usd=args.spend_cap))
     if "error" in summary:
         print(f"\nABORT: {summary['error']}")
         return 4
