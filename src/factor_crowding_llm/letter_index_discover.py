@@ -35,25 +35,70 @@ SEED_URLS_CSV = REPO_ROOT / "data" / "funds" / "letter_seed_urls.csv"
 LETTER_INDEX_SUMMARY = REPO_ROOT / "data" / "letter_subsample_summary.json"
 
 
-# Per-source URL filter: only links that look like article-detail pages,
-# not navigation / category / search / login pages.
+# Per-source URL filter: only links that look like ARTICLE-DETAIL pages
+# (slug-after-section), not index/category/section pages.
+#
+# Day 5 fix: previous filters accepted AQR /Insights/Research (an index, no
+# article slug) and Two Sigma HR articles ("if-walls-could-talk", "robotics"),
+# producing 0-keyword letters that aren't usable for factor sentiment LLM
+# labeling. Tightened filters require a non-empty slug after the section
+# component AND, for Two Sigma, exclude obvious non-investment slugs.
+
+# Section headers AQR uses for their actual research articles. Article URLs
+# look like /Insights/Research/<paper-slug> or /Insights/Perspectives/<post-slug>.
+_AQR_SECTIONS = ("Research", "Perspectives", "Alternative-Thinking", "Articles", "Journal-Article", "Working-Paper")
+
+
 def _aqr_filter(href: str) -> bool:
-    return ("/Insights/" in href or "/Research/" in href) and not href.endswith("/Insights")
+    if "/Insights/" not in href:
+        return False
+    # Accept slug after section (1- or 2-level path under the section, since
+    # AQR places series pages at /Insights/Research/Alternative-Thinking and
+    # individual papers at /Insights/Research/Alternative-Thinking/<paper-slug>).
+    for sec in _AQR_SECTIONS:
+        prefix = f"/Insights/{sec}/"
+        if prefix in href:
+            tail = href.split(prefix, 1)[1].rstrip("/")
+            if not tail:
+                continue
+            depth = tail.count("/")
+            if depth <= 1:  # accept both <slug> and <series>/<paper-slug>
+                return True
+    return False
 
 
 def _bridgewater_filter(href: str) -> bool:
-    return "/research-and-insights/" in href and href.count("/research-and-insights/") == 1
+    if "/research-and-insights/" not in href:
+        return False
+    tail = href.split("/research-and-insights/", 1)[1].rstrip("/")
+    return bool(tail) and "/" not in tail  # slug-after-section only
+
+
+# Two Sigma article slugs that are clearly NOT investment-research content.
+# Heuristic: HR/recruiting/community/tech-blog patterns. These articles
+# don't mention any X1 factor and would degrade Day 6 oracle pilot signal.
+_TS_NONINVESTMENT_SLUG_HINTS = (
+    "robotics", "first-robotics", "career", "internship", "diversity", "scholarship",
+    "philanthropy", "hiring", "join-our-team", "summit", "campus", "students",
+    "open-source", "engineering-blog", "code-to-competition", "walls-could-talk",
+    "commitment-to", "in-the-news", "announcement", "we-re-",
+    "office-hours", "over-coffee", "treating-data-as-code", "engineering-",
+    "data-engineering", "interview-with", "qa-with", "tech-talk", "podcast",
+    "spotlight", "people-of", "meet-our", "celebrating", "alumni",
+)
 
 
 def _two_sigma_filter(href: str) -> bool:
-    # Two Sigma's article URLs live at /articles/<slug>/, exposed via the WP
-    # articles-sitemap.xml fallback. The /insights/ index page is SPA-rendered
-    # and doesn't carry direct article hrefs.
-    return (
-        ("/articles/" in href and not href.rstrip("/").endswith("/articles"))
-        or "/insights/article/" in href
-        or "/insights/perspectives/" in href
-    )
+    if "/articles/" not in href:
+        return ("/insights/article/" in href or "/insights/perspectives/" in href)
+    # /articles/<slug>/ pattern.
+    tail = href.split("/articles/", 1)[1].rstrip("/")
+    if not tail or "/" in tail:
+        return False
+    slug_lower = tail.lower()
+    if any(h in slug_lower for h in _TS_NONINVESTMENT_SLUG_HINTS):
+        return False
+    return True
 
 
 SOURCE_FILTERS: dict[str, Any] = {
