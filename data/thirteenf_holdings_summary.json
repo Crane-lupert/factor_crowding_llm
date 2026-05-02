@@ -1,0 +1,9 @@
+{
+  "started_at": "2026-05-03T08:54:41+0900",
+  "n_accessions": 999,
+  "n_ok": 985,
+  "n_failed": 14,
+  "yield_pct": 98.6,
+  "total_holdings_extracted": 1655268,
+  "median_holdings_per_filing": 307
+}
